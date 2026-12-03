@@ -8,6 +8,26 @@ export type RegistrationWithEvent = Registration & { event: Event };
 
 const TX_OPTS = { maxWait: 15_000, timeout: 20_000 } as const;
 
+/** Lock/serialization errors that are safe to retry (SQLite busy, Postgres serialization, tx timeouts). */
+const TRANSIENT = new Set(["P1008", "P2028", "P2034"]);
+
+/**
+ * Runs an interactive transaction, retrying transient lock errors with jittered backoff.
+ * Correctness never depends on the retry: the conditional updates inside are what prevent overselling.
+ */
+async function tx<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await prisma.$transaction(fn, TX_OPTS);
+    } catch (e) {
+      const code = (e as { code?: string }).code;
+      if (!code || !TRANSIENT.has(code)) throw e;
+      if (attempt >= 4) throw new AppError("CONFLICT", "The system is busy right now. Please try again.");
+      await new Promise((r) => setTimeout(r, 50 * 2 ** attempt + Math.random() * 100));
+    }
+  }
+}
+
 type CategoryFields = { taken: "sjbitSeatsTaken" | "externalSeatsTaken"; quota: "sjbitQuota" | "externalQuota" };
 const categoryFields = (category: string): CategoryFields =>
   category === "SJBIT" ? { taken: "sjbitSeatsTaken", quota: "sjbitQuota" } : { taken: "externalSeatsTaken", quota: "externalQuota" };
@@ -43,7 +63,7 @@ export async function applyTransition(
   actor: string,
   opts: { reason?: string | null } = {},
 ): Promise<{ before: Status; reg: RegistrationWithEvent }> {
-  return prisma.$transaction(async (tx) => {
+  return tx(async (tx) => {
     const reg = await tx.registration.findUnique({ where: { id }, include: { event: true } });
     if (!reg) throw new AppError("NOT_FOUND", "Registration not found");
     const from = reg.status as Status;
@@ -80,23 +100,23 @@ export async function applyTransition(
 
     const updated = await tx.registration.findUniqueOrThrow({ where: { id }, include: { event: true } });
     return { before: from, reg: updated };
-  }, TX_OPTS);
+  });
 }
 
 /** Hard-deletes a person's registration (privacy request), releasing their seat if they held one. */
 export async function deleteRegistration(id: string) {
-  return prisma.$transaction(async (tx) => {
+  return tx(async (tx) => {
     const reg = await tx.registration.findUnique({ where: { id } });
     if (!reg) throw new AppError("NOT_FOUND", "Registration not found");
     if (seatDelta(reg.status as Status, "CANCELLED") === -1) await releaseSeat(tx, reg.eventId, reg.seatCategory);
     await tx.registration.delete({ where: { id } });
     return reg;
-  }, TX_OPTS);
+  });
 }
 
 /** Recomputes seat counters from registrations (repair tool; counters are normally kept in sync). */
 export async function reconcileSeatCounters(eventId: string) {
-  return prisma.$transaction(async (tx) => {
+  return tx(async (tx) => {
     const groups = await tx.registration.groupBy({
       by: ["seatCategory"],
       where: { eventId, status: { in: ["APPROVED", "CONFIRMED", "CHECKED_IN"] } },
@@ -108,7 +128,7 @@ export async function reconcileSeatCounters(eventId: string) {
       where: { id: eventId },
       data: { seatsTaken: sjbit + external, sjbitSeatsTaken: sjbit, externalSeatsTaken: external },
     });
-  }, TX_OPTS);
+  });
 }
 
 export function createRegistration(data: Prisma.RegistrationUncheckedCreateInput) {

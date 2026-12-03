@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { getEventBySlug } from "@/lib/repo/events";
 import { findByStatusToken } from "@/lib/repo/registrations";
 import { JOURNEY, journeyIndex, statusMeta, type Status } from "@/lib/domain/status";
+import { registrationState } from "@/lib/domain/event";
 import { formatDate, formatDateTime, formatTime } from "@/lib/format";
 import { site } from "@/content/site";
 import { cn } from "@/lib/utils";
@@ -114,7 +115,7 @@ async function StatusView({ reg }: { reg: NonNullable<Awaited<ReturnType<typeof 
         </div>
       )}
 
-      {(status === "PENDING_REVIEW" || status === "WAITLISTED") && (
+      {(status === "PENDING_REVIEW" || status === "WAITLISTED") && registrationState(e).open && (
         <div className="glass p-6">
           <p className="font-semibold">Get ahead: RSVP on Meetup now</p>
           <p className="mt-1 text-sm text-muted">

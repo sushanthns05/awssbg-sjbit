@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { registrationState } from "@/lib/domain/event";
 
 export function getEventBySlug(slug: string) {
   return prisma.event.findUnique({ where: { slug } });
@@ -23,6 +24,15 @@ export async function listPublicEvents(now = new Date()) {
     prisma.event.findMany({ where: { published: true, endsAt: { lte: now } }, orderBy: { startsAt: "desc" } }),
   ]);
   return { upcoming, past };
+}
+
+/**
+ * Meetup links are only shown publicly while registration is open for at least one published event,
+ * so people don't RSVP on Meetup outside the registration window.
+ */
+export async function isMeetupVisible(now = new Date()) {
+  const open = await prisma.event.findMany({ where: { published: true, hasRegistration: true, registrationOpen: true, endsAt: { gt: now } } });
+  return open.some((e) => registrationState(e, now).open);
 }
 
 export function listAllEvents() {

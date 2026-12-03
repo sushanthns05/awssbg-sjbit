@@ -82,7 +82,12 @@ export default async function EventPage({ params }: Props) {
               </div>
               <p className="text-xs leading-relaxed text-muted">
                 Entry is only for <strong className="text-fg">Confirmed</strong> attendees: apply here <em>and</em> RSVP on{" "}
-                <a className="font-medium text-accent underline-offset-2 hover:underline" href={event.meetupUrl ?? site.meetupUrl} target="_blank" rel="noopener noreferrer">Meetup</a>.
+                {seat.state.open ? (
+                  <a className="font-medium text-accent underline-offset-2 hover:underline" href={event.meetupUrl ?? site.meetupUrl} target="_blank" rel="noopener noreferrer">Meetup</a>
+                ) : (
+                  "Meetup"
+                )}
+                .
               </p>
             </Reveal>
           )}

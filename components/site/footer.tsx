@@ -12,10 +12,10 @@ export const socialLinks = [
   { href: site.socials.whatsapp, label: "WhatsApp group", Icon: MessageCircle },
 ];
 
-export function SocialLinks({ className = "" }: { className?: string }) {
+export function SocialLinks({ className = "", showMeetup }: { className?: string; showMeetup: boolean }) {
   return (
     <ul className={`flex flex-wrap gap-2 ${className}`}>
-      {socialLinks.map(({ href, label, Icon }) => (
+      {socialLinks.filter((s) => showMeetup || s.label !== "Meetup").map(({ href, label, Icon }) => (
         <li key={label}>
           <a
             href={href}
@@ -32,14 +32,14 @@ export function SocialLinks({ className = "" }: { className?: string }) {
   );
 }
 
-export function Footer() {
+export function Footer({ showMeetup }: { showMeetup: boolean }) {
   return (
     <footer className="relative mt-24 border-t border-line/70">
       <div className="container grid gap-12 py-16 md:grid-cols-[1.4fr_1fr_1fr]">
         <div className="space-y-5">
           <Logo />
           <p className="max-w-sm text-sm leading-relaxed text-muted">{site.description}</p>
-          <SocialLinks />
+          <SocialLinks showMeetup={showMeetup} />
         </div>
         <div>
           <p className="label-mono mb-4">Explore</p>
@@ -67,9 +67,11 @@ export function Footer() {
               </span>
             ))}
           </address>
-          <a href={site.meetupUrl} target="_blank" rel="noopener noreferrer" className="mt-4 inline-block text-sm font-medium text-accent hover:underline">
-            Join us on Meetup →
-          </a>
+          {showMeetup && (
+            <a href={site.meetupUrl} target="_blank" rel="noopener noreferrer" className="mt-4 inline-block text-sm font-medium text-accent hover:underline">
+              Join us on Meetup →
+            </a>
+          )}
         </div>
       </div>
       <div className="border-t border-line/70">

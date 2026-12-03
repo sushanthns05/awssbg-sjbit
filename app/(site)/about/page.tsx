@@ -6,13 +6,17 @@ import { Reveal, Stagger, StaggerItem } from "@/components/motion/reveal";
 import { Button } from "@/components/ui/button";
 import { about } from "@/content/about";
 import { site } from "@/content/site";
+import { isMeetupVisible } from "@/lib/repo/events";
 
 export const metadata: Metadata = {
   title: "About",
   description: `What the AWS Student Builder Group at ${site.college}, ${site.city} is, what we do and what members get.`,
 };
 
-export default function AboutPage() {
+export const revalidate = 60;
+
+export default async function AboutPage() {
+  const showMeetup = await isMeetupVisible();
   return (
     <>
       <PageHero
@@ -62,7 +66,11 @@ export default function AboutPage() {
         </Stagger>
         <Reveal className="mt-12 flex flex-wrap gap-3">
           <Button asChild><Link href="/team">Meet the team <ArrowRight className="h-4 w-4" /></Link></Button>
-          <Button asChild variant="secondary"><a href={site.meetupUrl} target="_blank" rel="noopener noreferrer">Join on Meetup</a></Button>
+          {showMeetup ? (
+            <Button asChild variant="secondary"><a href={site.meetupUrl} target="_blank" rel="noopener noreferrer">Join on Meetup</a></Button>
+          ) : (
+            <Button asChild variant="secondary"><Link href="/events">See events</Link></Button>
+          )}
         </Reveal>
         <p className="mt-10 text-xs text-muted">{site.trademarkNote} This group is student-run and is not an official AWS entity.</p>
       </Section>

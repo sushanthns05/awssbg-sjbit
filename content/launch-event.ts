@@ -14,7 +14,7 @@ export const launchEvent = {
   endsAt: "2026-12-14T16:30:00+05:30",
   timezone: "Asia/Kolkata",
   venue: "SJB Institute of Technology, Bengaluru",
-  venueDetail: "TODO: exact hall / auditorium",
+  venueDetail: "CSE Seminar Hall, CSE and ISE Block",
   meetupUrl: "https://www.meetup.com/aws-sbg-at-sjb-institute-of-technology/",
   /** Default seat capacity; admins can change it any time from /admin/events. */
   capacity: 180,

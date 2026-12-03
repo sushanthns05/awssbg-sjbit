@@ -12,7 +12,7 @@ import { Counter } from "@/components/motion/counter";
 import { Magnetic } from "@/components/motion/magnetic";
 import { focusAreas, hero, pillars } from "@/content/home";
 import { site } from "@/content/site";
-import { getFeaturedEvent, countPublishedEvents } from "@/lib/repo/events";
+import { getFeaturedEvent, countPublishedEvents, isMeetupVisible } from "@/lib/repo/events";
 import { countActiveMembers, listFeaturedProjects, countRealProjects, listTeamMembers } from "@/lib/repo/content";
 import { registrationState, seatsLeft } from "@/lib/domain/event";
 import { formatDate, formatTime } from "@/lib/format";
@@ -23,13 +23,14 @@ export const revalidate = 60;
 const pillarIcons = { Hammer, Globe2, Github: GitBranch, BadgeCheck, Zap } as const;
 
 export default async function HomePage() {
-  const [event, members, eventsCount, projects, projectCount, team] = await Promise.all([
+  const [event, members, eventsCount, projects, projectCount, team, showMeetup] = await Promise.all([
     getFeaturedEvent(),
     countActiveMembers(),
     countPublishedEvents(),
     listFeaturedProjects(3),
     countRealProjects(),
     listTeamMembers(),
+    isMeetupVisible(),
   ]);
   const teamCounts = team.reduce<Record<string, number>>((acc, m) => {
     if (!m.vacant) acc[m.team] = (acc[m.team] ?? 0) + 1;
@@ -215,14 +216,22 @@ export default async function HomePage() {
           <p className="label-mono relative !text-accent">Become a builder</p>
           <h2 className="relative mx-auto mt-4 max-w-3xl text-4xl font-semibold sm:text-6xl">Your first deploy is closer than you think.</h2>
           <p className="relative mx-auto mt-5 max-w-xl text-lg text-muted">
-            Join our Meetup group to hear about every workshop, hackathon and build night at {site.collegeShort}.
+            {showMeetup
+              ? `Join our Meetup group to hear about every workshop, hackathon and build night at ${site.collegeShort}.`
+              : `Workshops, hackathons and build nights at ${site.collegeShort}. Registration opens before each event.`}
           </p>
           <div className="relative mt-9 flex justify-center">
             <Magnetic>
               <Button asChild size="lg">
-                <a href={site.meetupUrl} target="_blank" rel="noopener noreferrer">
-                  Join on Meetup <ArrowUpRight className="h-4 w-4" />
-                </a>
+                {showMeetup ? (
+                  <a href={site.meetupUrl} target="_blank" rel="noopener noreferrer">
+                    Join on Meetup <ArrowUpRight className="h-4 w-4" />
+                  </a>
+                ) : (
+                  <Link href="/events">
+                    See upcoming events <ArrowRight className="h-4 w-4" />
+                  </Link>
+                )}
               </Button>
             </Magnetic>
           </div>
