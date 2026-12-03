@@ -1,0 +1,42 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+# Dashboard → New → Blueprint → pick this repo. Fill the variables marked `sync: false` when prompted.
+services:
+  - type: web
+    name: awssbg-sjbit
+    runtime: node
+    region: singapore
+    plan: free
+    buildCommand: npm ci && npm run build:render
+    startCommand: npm start
+    healthCheckPath: /api/events/aws-launch-event/seats
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # Supabase → Project Settings → Database → Connection string.
+      # Transaction pooler (port 6543) + ?pgbouncer=true&connection_limit=5
+      - key: DATABASE_URL
+        sync: false
+      # Session/direct connection (port 5432), used for migrations.
+      - key: DIRECT_URL
+        sync: false
+      - key: NEXT_PUBLIC_SITE_URL
+        value: https://awssbg-sjbit.onrender.com
+      - key: NEXTAUTH_URL
+        value: https://awssbg-sjbit.onrender.com
+      - key: NEXTAUTH_SECRET
+        generateValue: true
+      # Comma-separated superadmin emails.
+      - key: ADMIN_EMAILS
+        sync: false
+      # First admin account, created on deploy if it doesn't exist yet.
+      - key: SEED_ADMIN_EMAIL
+        sync: false
+      - key: SEED_ADMIN_PASSWORD
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: CRON_SECRET
+        generateValue: true

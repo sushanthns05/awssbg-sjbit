@@ -1,5 +1,6 @@
 // Default local datasource: SQLite (zero setup).
-// For Supabase/Postgres, run `node scripts/use-postgres.mjs` (switches the provider) — see README.
+// Production (Supabase/Postgres) uses prisma/postgres/schema.prisma, generated from this file by
+// `node scripts/postgres-schema.mjs` — see README.
 // Enumerated values are stored as strings so the same schema works on SQLite and Postgres;
 // allowed values are enforced in lib/domain/*.ts and validated with Zod on every write.
 

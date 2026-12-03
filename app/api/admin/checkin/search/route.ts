@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireAdmin } from "@/lib/auth";
 import { errorResponse } from "@/lib/http";
-import { prisma } from "@/lib/db";
+import { insensitive, prisma } from "@/lib/db";
 
 export async function GET(req: NextRequest) {
   try {
@@ -12,7 +12,7 @@ export async function GET(req: NextRequest) {
     const results = await prisma.registration.findMany({
       where: {
         eventId,
-        OR: [{ fullName: { contains: q } }, { email: { contains: q.toLowerCase() } }, { applicationCode: { contains: q.toUpperCase() } }, { usn: { contains: q.toUpperCase() } }, { phone: { contains: q } }],
+        OR: [{ fullName: { contains: q, ...insensitive } }, { email: { contains: q.toLowerCase() } }, { applicationCode: { contains: q.toUpperCase() } }, { usn: { contains: q.toUpperCase() } }, { phone: { contains: q } }],
       },
       select: { id: true, fullName: true, applicationCode: true, collegeName: true, status: true, checkedInAt: true },
       take: 15,

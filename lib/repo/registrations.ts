@@ -1,5 +1,5 @@
 import { Prisma, type Event, type Registration } from "@prisma/client";
-import { prisma } from "@/lib/db";
+import { insensitive, prisma } from "@/lib/db";
 import { canTransition, isStatus, seatDelta, STATUSES, type Status } from "@/lib/domain/status";
 import { newToken } from "@/lib/domain/ids";
 import { AppError } from "@/lib/errors";
@@ -187,11 +187,11 @@ export async function queryRegistrations(params: RegistrationQuery) {
   if (params.q) {
     const q = params.q.trim();
     where.OR = [
-      { fullName: { contains: q } },
+      { fullName: { contains: q, ...insensitive } },
       { email: { contains: q.toLowerCase() } },
       { applicationCode: { contains: q.toUpperCase() } },
       { usn: { contains: q.toUpperCase() } },
-      { meetupIdentifier: { contains: q } },
+      { meetupIdentifier: { contains: q, ...insensitive } },
       { phone: { contains: q } },
     ];
   }

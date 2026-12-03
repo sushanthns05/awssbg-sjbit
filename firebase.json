@@ -1,0 +1,14 @@
+{
+  "hosting": {
+    "site": "awssbg-sjbit",
+    "public": "firebase-redirect",
+    "ignore": ["firebase.json", "**/.*"],
+    "redirects": [
+      {
+        "source": "/:path*",
+        "destination": "https://awssbg-sjbit.onrender.com/:path*",
+        "type": 302
+      }
+    ]
+  }
+}
