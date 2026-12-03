@@ -10,7 +10,7 @@ Website and event-registration system for the AWS Student Builder Group at SJB I
 
 ## Stack
 
-Next.js 15 (App Router) · TypeScript · Tailwind CSS · Framer Motion · Radix UI · lucide-react · Prisma (SQLite locally, Supabase Postgres in production) · Zod + React Hook Form · NextAuth (credentials) · Resend (optional) · Vitest
+Next.js 15 (App Router) · TypeScript · Tailwind CSS · Framer Motion · Radix UI · lucide-react · Cloud Firestore in production / Prisma + SQLite locally (one `DataStore` interface, two implementations) · Zod + React Hook Form · NextAuth (credentials) · Resend (optional) · Vitest
 
 ## Quick start (local, zero setup)
 
@@ -30,8 +30,10 @@ Without `RESEND_API_KEY`, emails are printed to the terminal instead of being se
 
 | Variable | Purpose |
 | --- | --- |
-| `DATABASE_URL` | `file:./dev.db?connection_limit=1` locally; Supabase pooled URL in production |
-| `DIRECT_URL` | Production only: Supabase direct URL (used for migrations) |
+| `DATA_BACKEND` | `sqlite` locally, `firestore` in production |
+| `FIREBASE_SERVICE_ACCOUNT` | Production: Firebase service-account JSON (raw or base64) |
+| `FIRESTORE_PREFIX` | Collection-name prefix in Firestore (default `sbg_`) |
+| `DATABASE_URL` | SQLite file for local dev, `file:./dev.db?connection_limit=1` |
 | `NEXT_PUBLIC_SITE_URL` | Public site URL (the Firebase frontend in production), used in emails and SEO |
 | `NEXT_PUBLIC_API_BASE` | Backend URL when the frontend is hosted separately (Render URL in production; empty locally) |
 | `ALLOWED_ORIGINS` | Extra browser origins allowed to call the API (the Firebase domains) |
@@ -111,79 +113,59 @@ Superadmins can permanently delete registrations: one at a time (applicant page 
 ## Deploying
 
 ```
-Browser ──► awssbg-sjbit.web.app   (Firebase Hosting: static public site)
+Browser ──► awssbg-sjbit.web.app        (Firebase Hosting: static public site)
               │  fetch / POST (CORS)
               ▼
             awssbg-sjbit.onrender.com   (Render: API + /admin dashboard)
-              │
+              │  Firebase Admin SDK
               ▼
-            Supabase Postgres   (database)
+            Cloud Firestore, project "Surya" (collections prefixed sbg_)
 ```
 
 - **Frontend:** the public pages, built as static files by `npm run build:frontend` and served by Firebase Hosting (free Spark plan).
-- **Backend:** the same Next.js app on Render. It serves every `/api/*` route and the **admin dashboard at `https://<render-url>/admin`**.
-- Seats, registration open/closed and Meetup-link visibility are fetched live from the backend in the browser. Event, team and project *text* is baked into the frontend at build time, so re-run `npm run deploy:frontend` after editing those in admin.
+- **Backend:** the same Next.js app on Render (free plan). It serves every `/api/*` route and the **admin dashboard (`https://awssbg-sjbit.web.app/admin` redirects there)**.
+- **Data:** Cloud Firestore in the existing Firebase project *Surya* (free Spark quota: 50k reads / 20k writes per day). All collections start with `sbg_` so they never mix with the project's other apps. Only the server talks to Firestore, through the Admin SDK. This setup never deploys Firestore rules or indexes, so the other apps' settings are untouched.
+- Seats, registration open/closed and Meetup-link visibility are fetched live in the browser. Event, team and project *text* is baked into the frontend at build time, so re-run `npm run deploy:frontend` after editing those in admin.
 
-### Step 1: Supabase (database)
+### Step 1: Firebase service account (lets Render use Firestore)
 
-1. Go to [supabase.com](https://supabase.com) → **Start your project** → sign in with GitHub.
-2. **New project** → Organization: yours → Name: `awssbg-sjbit` → set a strong **Database password** (save it in a password manager) → Region: **South Asia (Mumbai)** → **Create new project**. Wait about 2 minutes.
-3. Click **Connect** (top bar) → **ORMs** tab → **Prisma**. You'll see two URLs:
-   - `DATABASE_URL`: *Transaction pooler*, port **6543**. Append `&connection_limit=5` if it isn't there (it should already contain `?pgbouncer=true`).
-   - `DIRECT_URL`: *Session pooler*, port **5432**.
-   Replace `[YOUR-PASSWORD]` in both with your database password. Keep these private: they go into Render only, never into the repo or chat.
-4. Nothing else to do in Supabase: Render creates the tables on its first deploy.
+1. [Firebase console](https://console.firebase.google.com) → project **Surya** → ⚙️ **Project settings** → **Service accounts** tab.
+2. Under *Firebase Admin SDK*, click **Generate new private key** → **Generate key**. A `.json` file downloads.
+3. Keep it private: don't commit it, share it in chat, or email it. You'll paste its contents into Render in the next step, then you can delete the file.
+4. Check who else can read Firestore: **Firestore Database → Rules**. If the rules allow everyone (for example `allow read, write: if true;` or a "test mode" date rule), any website could read this site's `sbg_` collections. Ask whoever owns the Surya apps to restrict the rules. Our server doesn't need any rule to allow it.
 
 ### Step 2: Render (backend + admin)
 
-1. Go to [render.com](https://render.com) → sign up with GitHub → allow access to `sushanthns05/awssbg-sjbit`.
-2. **New → Blueprint** → choose the `awssbg-sjbit` repo → Render reads [`render.yaml`](render.yaml) and proposes a web service named `awssbg-sjbit`.
-3. Fill in the values it asks for:
+1. [render.com](https://render.com) → sign in with GitHub → **New → Blueprint** → choose the `awssbg-sjbit` repo. [`render.yaml`](render.yaml) sets everything up.
+2. Fill in the values it asks for:
    | Key | Value |
    | --- | --- |
-   | `DATABASE_URL` | Supabase transaction-pooler URL (port 6543) |
-   | `DIRECT_URL` | Supabase session-pooler URL (port 5432) |
+   | `FIREBASE_SERVICE_ACCOUNT` | Open the downloaded `.json` in Notepad, select all, copy, paste |
    | `ADMIN_EMAILS` | Superadmin emails, comma-separated |
-   | `SEED_ADMIN_EMAIL` | The first admin's email (should also be in `ADMIN_EMAILS`) |
+   | `SEED_ADMIN_EMAIL` | The first admin's email (also in `ADMIN_EMAILS`) |
    | `SEED_ADMIN_PASSWORD` | A strong password for that admin (12+ characters) |
-   | `RESEND_API_KEY`, `EMAIL_FROM` | Optional, for real emails ([resend.com](https://resend.com), verify a domain). Leave empty to skip |
-   `NEXTAUTH_SECRET` and `CRON_SECRET` are generated automatically.
-4. **Apply**. The first build takes 5–10 minutes: it installs, creates the tables (`prisma migrate deploy`), seeds the Launch Event, team, projects and your admin, then builds.
-5. When it's live, open `https://awssbg-sjbit.onrender.com/api/public/live`. You should see JSON with `"aws-launch-event"`. Then sign in at `https://awssbg-sjbit.onrender.com/admin`.
-6. **If Render gave a different URL** (e.g. `awssbg-sjbit-abcd.onrender.com`): in the service's **Environment** tab, set `NEXT_PUBLIC_API_BASE` and `NEXTAUTH_URL` to it and redeploy. Then rebuild the frontend with `FRONTEND_API_BASE=<that URL> npm run deploy:frontend`.
+   | `RESEND_API_KEY`, `EMAIL_FROM` | Optional, for real emails ([resend.com](https://resend.com)). Leave empty to skip |
+3. **Apply**. The build (5–10 min) seeds the Launch Event, team, projects and your admin into Firestore (only the first time; later deploys leave data alone), then builds.
+4. Check `https://awssbg-sjbit.onrender.com/api/public/live` shows JSON, then sign in at **https://awssbg-sjbit.web.app/admin**.
+5. If Render gave a different URL: in **Environment**, set `NEXT_PUBLIC_API_BASE` and `NEXTAUTH_URL` to it and redeploy, then run `FRONTEND_API_BASE=<that URL> npm run deploy:frontend` and update the `/admin` redirect in `firebase.json`.
 
-Free-plan note: the service sleeps after ~15 minutes idle and takes 30–60 s to wake. The registration form says so while it waits. For registration week, consider the Starter plan (always on).
+The free Render plan sleeps after ~15 minutes idle (the first request then takes 30–60 s; the form tells people to wait). Data is safe in Firestore regardless.
 
-### Step 3: Firebase (frontend)
+### Step 3: Firebase Hosting (frontend)
 
 ```bash
 npm run deploy:frontend
 ```
 
-This builds `firebase-public/` (content pulled from the backend) and deploys it to the `awssbg-sjbit` site in project `surya-4f39a`. Re-run it whenever you change event, team or project text in admin, or change code.
-
 ### Step 4: Scheduled reminders (GitHub Actions)
 
-GitHub repo → **Settings → Secrets and variables → Actions → New repository secret**:
-- `SITE_URL` = your Render URL (e.g. `https://awssbg-sjbit.onrender.com`)
-- `CRON_SECRET` = copy from Render → Environment
-
-[`.github/workflows/cron.yml`](.github/workflows/cron.yml) then calls `/api/cron` hourly: it sends Meetup reminders and releases approvals whose Meetup deadline passed.
-
-### Schema changes (Postgres)
-
-`prisma/schema.prisma` is the single source of truth. After changing it:
-
-```bash
-npx prisma migrate dev --name <change>   # local SQLite migration
-npm run db:pg:schema                     # regenerate prisma/postgres/schema.prisma
-npx prisma migrate diff --from-migrations prisma/postgres/migrations --to-schema-datamodel prisma/postgres/schema.prisma --shadow-database-url "$SHADOW_URL" --script > prisma/postgres/migrations/<timestamp>_<change>/migration.sql
-```
+GitHub repo → **Settings → Secrets and variables → Actions**: add `SITE_URL` (the Render URL) and `CRON_SECRET` (copy from Render → Environment). [`.github/workflows/cron.yml`](.github/workflows/cron.yml) calls `/api/cron` hourly.
 
 ## Quality
 
 ```bash
 npm run lint && npm run typecheck && npm test && npm run build
+npm run test:firestore   # same suite against the Firestore emulator (needs Java 21 + firebase-tools)
 ```
 
 The tests ([`tests/`](tests)) cover seat allocation under concurrent approvals, quotas, capacity overrides, every status transition, duplicate prevention (including races), Meetup CSV parsing and matching, check-in double-scan prevention, reminder/expiry jobs, Meetup-link visibility, and the IST calendar file.
@@ -203,9 +185,10 @@ lib/repo/          database access (repository layer)
 lib/services/      registration workflow (submit, transitions, check-in, jobs)
 lib/meetup/        CSV parsing/matching + MeetupVerifier
 lib/email/         Resend sender + templates
-prisma/            schema (SQLite), migrations, seed; prisma/postgres/ for production
+lib/data/          DataStore interface + Firestore (production) and Prisma/SQLite (local) stores
+prisma/            SQLite schema, migrations, seed (the seed writes to whichever store is active)
 tests/             Vitest suites
-scripts/           build-frontend (static Firebase build), create-admin, postgres-schema
+scripts/           build-frontend (static Firebase build), create-admin
 firebase.json      Firebase Hosting config for the static frontend
 render.yaml        Render blueprint for the backend
 ```

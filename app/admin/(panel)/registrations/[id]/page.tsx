@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { requireAdminPage } from "@/lib/auth";
 import { findRegistration } from "@/lib/repo/registrations";
-import { prisma } from "@/lib/db";
+import { listAuditFor } from "@/lib/repo/audit";
 import { statusMeta, TRANSITIONS, type Status } from "@/lib/domain/status";
 import { EXPERIENCE_LABELS, YEAR_LABELS } from "@/lib/validation";
 import { formatDateTime } from "@/lib/format";
@@ -18,7 +18,7 @@ export default async function RegistrationDetail({ params }: { params: Promise<{
   const reg = await findRegistration((await params).id);
   if (!reg) notFound();
   const status = reg.status as Status;
-  const history = await prisma.auditLog.findMany({ where: { entity: "Registration", entityId: reg.id }, orderBy: { createdAt: "desc" }, take: 50 });
+  const history = await listAuditFor("Registration", reg.id, 50);
 
   const rows: [string, React.ReactNode][] = [
     ["Email", reg.email],

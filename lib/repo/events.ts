@@ -1,26 +1,10 @@
-import type { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/db";
+import { store, type EventCreate, type EventPatch } from "@/lib/data";
 
-export function getEventBySlug(slug: string) {
-  return prisma.event.findUnique({ where: { slug } });
-}
-
-export function getEventById(id: string) {
-  return prisma.event.findUnique({ where: { id } });
-}
-
-export function listAllEvents() {
-  return prisma.event.findMany({ orderBy: { startsAt: "desc" } });
-}
-
-export function createEvent(data: Prisma.EventCreateInput) {
-  return prisma.event.create({ data });
-}
-
-export function updateEvent(id: string, data: Prisma.EventUpdateInput) {
-  return prisma.event.update({ where: { id }, data });
-}
-
-export function deleteEvent(id: string) {
-  return prisma.event.delete({ where: { id } });
-}
+export const getEventBySlug = (slug: string) => store().getEventBySlug(slug);
+export const getEventById = (id: string) => store().getEventById(id);
+/** All events, newest first (admin list). */
+export const listAllEvents = async () => (await store().listEvents()).reverse();
+export const listEventsWithRegistration = async () => (await store().listEvents()).filter((e) => e.hasRegistration);
+export const createEvent = (data: EventCreate) => store().createEvent(data);
+export const updateEvent = (id: string, data: EventPatch) => store().updateEvent(id, data);
+export const deleteEvent = (id: string) => store().deleteEvent(id);

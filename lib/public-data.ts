@@ -1,8 +1,8 @@
 import { cache } from "react";
+import { readFileSync } from "node:fs";
 import type { Event, Project, TeamMember } from "@prisma/client";
-import { prisma } from "@/lib/db";
+import { store } from "@/lib/data";
 import { registrationState } from "@/lib/domain/event";
-import { apiUrl } from "@/lib/utils";
 import { launchEvent } from "@/content/launch-event";
 import { otherEvents } from "@/content/events";
 import { members } from "@/content/team";
@@ -10,8 +10,8 @@ import { projects as contentProjects } from "@/content/projects";
 
 /**
  * Everything the public pages render. On the full server (Render) it comes straight from the
- * database. In the static Firebase build it is fetched from the backend at build time, falling back
- * to /content if the backend can't be reached. Live values (seats, registration window, Meetup
+ * database. In the static Firebase build, scripts/build-frontend.mjs fetches it from the backend once
+ * and saves it to SNAPSHOT_FILE; if the backend couldn't be reached, /content is used instead. Live values (seats, registration window, Meetup
  * links) are refreshed in the browser from /api/public/live either way.
  */
 export type PublicSnapshot = { events: Event[]; team: TeamMember[]; projects: Project[]; showMeetup: boolean };
@@ -23,11 +23,7 @@ export function computeShowMeetup(events: Event[], now = new Date()) {
 }
 
 export async function snapshotFromDb(): Promise<PublicSnapshot> {
-  const [events, team, projects] = await Promise.all([
-    prisma.event.findMany({ where: { published: true }, orderBy: { startsAt: "asc" } }),
-    prisma.teamMember.findMany({ orderBy: [{ team: "asc" }, { order: "asc" }, { name: "asc" }] }),
-    prisma.project.findMany({ orderBy: [{ order: "asc" }, { createdAt: "asc" }] }),
-  ]);
+  const [events, team, projects] = await Promise.all([store().listEvents({ publishedOnly: true }), store().listTeam(), store().listProjects()]);
   return { events, team, projects, showMeetup: computeShowMeetup(events) };
 }
 
@@ -38,11 +34,8 @@ function revive<T extends Record<string, unknown>>(o: T): T {
   return out as T;
 }
 
-async function snapshotFromApi(): Promise<PublicSnapshot> {
-  // Fetched once per build (static export forbids uncached fetches).
-  const res = await fetch(apiUrl("/api/public/snapshot"), { cache: "force-cache", signal: AbortSignal.timeout(120_000) });
-  if (!res.ok) throw new Error(`snapshot ${res.status}`);
-  const d = (await res.json()) as PublicSnapshot;
+function snapshotFromFile(file: string): PublicSnapshot {
+  const d = JSON.parse(readFileSync(file, "utf8")) as PublicSnapshot;
   return { events: d.events.map(revive), team: d.team.map(revive), projects: d.projects.map(revive), showMeetup: d.showMeetup };
 }
 
@@ -123,12 +116,8 @@ function snapshotFromContent(): PublicSnapshot {
 
 export const getPublicSnapshot = cache(async (): Promise<PublicSnapshot> => {
   if (!IS_STATIC_EXPORT) return snapshotFromDb();
-  try {
-    return await snapshotFromApi();
-  } catch (e) {
-    console.warn(`[static build] backend unreachable (${(e as Error).message}); using /content data`);
-    return snapshotFromContent();
-  }
+  const file = process.env.SNAPSHOT_FILE;
+  return file ? snapshotFromFile(file) : snapshotFromContent();
 });
 
 /* ---------- derived helpers used by pages ---------- */

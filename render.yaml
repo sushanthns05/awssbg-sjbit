@@ -13,12 +13,15 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "22"
-      # Supabase → Project Settings → Database → Connection string.
-      # Transaction pooler (port 6543) + ?pgbouncer=true&connection_limit=5
-      - key: DATABASE_URL
-        sync: false
-      # Session/direct connection (port 5432), used for migrations.
-      - key: DIRECT_URL
+      # Data lives in Cloud Firestore in the Firebase project "Surya" (free Spark plan).
+      - key: DATA_BACKEND
+        value: firestore
+      # Collections are prefixed so this site's data never mixes with other apps in the project.
+      - key: FIRESTORE_PREFIX
+        value: sbg_
+      # Firebase console → Project settings → Service accounts → Generate new private key.
+      # Paste the whole JSON file contents here.
+      - key: FIREBASE_SERVICE_ACCOUNT
         sync: false
       # Public site (static frontend on Firebase). Used for links in emails and SEO.
       - key: NEXT_PUBLIC_SITE_URL

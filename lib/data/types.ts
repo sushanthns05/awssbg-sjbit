@@ -1,0 +1,116 @@
+import type { AdminUser, AuditLog, ContactMessage, Event, Project, Registration, TeamMember } from "@prisma/client";
+import type { Status } from "@/lib/domain/status";
+
+/**
+ * Domain record types. They mirror the Prisma models so the SQLite (local) and Firestore
+ * (production) stores return exactly the same shapes.
+ */
+export type { AdminUser, AuditLog, ContactMessage, Event, Project, Registration, TeamMember };
+export type RegistrationWithEvent = Registration & { event: Event };
+
+type Auto = "id" | "createdAt" | "updatedAt";
+
+export type EventInput = Omit<Event, Auto | "seatsTaken" | "sjbitSeatsTaken" | "externalSeatsTaken">;
+/** Required fields to create an event; everything else falls back to EVENT_DEFAULTS. */
+export type EventCreate = Pick<EventInput, "slug" | "title" | "tagline" | "description" | "startsAt" | "endsAt" | "venue"> & Partial<EventInput>;
+export type EventPatch = Partial<EventInput>;
+export type EventSettingsData = Pick<
+  Event,
+  | "capacity"
+  | "sjbitQuota"
+  | "externalQuota"
+  | "registrationOpen"
+  | "registrationOpensAt"
+  | "registrationClosesAt"
+  | "waitlistEnabled"
+  | "meetupConfirmHours"
+  | "reminderHours"
+>;
+
+export type NewRegistration = Omit<
+  Registration,
+  Auto | "ticketToken" | "approvedAt" | "meetupVerifiedAt" | "meetupVerifiedBy" | "confirmedAt" | "checkedInAt" | "checkedInBy" | "reminderSentAt" | "statusReason" | "notes"
+>;
+/** Fields an admin action may change directly (never status or seat counters). */
+export type RegistrationPatch = Partial<Pick<Registration, "meetupVerifiedAt" | "meetupVerifiedBy" | "reminderSentAt" | "notes">>;
+
+export type TeamMemberInput = Omit<TeamMember, Auto>;
+export type ProjectInput = Omit<Project, Auto>;
+export type AuditInput = Omit<AuditLog, "id" | "createdAt">;
+
+export type TransitionResult = { before: Status; reg: RegistrationWithEvent };
+
+/**
+ * Everything the app stores. Two implementations: Prisma/SQLite (local dev + tests) and Firestore
+ * (production). Business rules live in lib/domain and lib/services; a store only applies them atomically.
+ */
+export interface DataStore {
+  readonly name: "sqlite" | "firestore";
+
+  // Events
+  getEventBySlug(slug: string): Promise<Event | null>;
+  getEventById(id: string): Promise<Event | null>;
+  /** All events, sorted by start time (ascending). */
+  listEvents(opts?: { publishedOnly?: boolean }): Promise<Event[]>;
+  createEvent(data: EventCreate): Promise<Event>;
+  updateEvent(id: string, data: EventPatch): Promise<Event>;
+  deleteEvent(id: string): Promise<void>;
+  /** Saves registration settings. With `guardCapacity`, refuses (returns false) if seats taken exceed the new capacity at write time. */
+  saveEventSettings(id: string, data: EventSettingsData, guardCapacity: boolean): Promise<boolean>;
+
+  // Registrations
+  /** Creates an application. Throws AppError("DUPLICATE") if the email or USN is already registered for the event. */
+  createRegistration(data: NewRegistration): Promise<RegistrationWithEvent>;
+  findRegistration(id: string): Promise<RegistrationWithEvent | null>;
+  findByStatusToken(token: string): Promise<RegistrationWithEvent | null>;
+  findByTicketToken(token: string): Promise<RegistrationWithEvent | null>;
+  findByEmailAndCode(email: string, code: string): Promise<RegistrationWithEvent | null>;
+  /** All registrations for an event, oldest first. */
+  listRegistrations(eventId: string): Promise<Registration[]>;
+  countRegistrations(eventId: string): Promise<number>;
+  updateRegistration(id: string, data: RegistrationPatch): Promise<RegistrationWithEvent>;
+  /**
+   * The only way a status changes: validates the transition, takes/releases a seat atomically
+   * (never exceeding capacity or quota) and detects concurrent edits.
+   */
+  transition(id: string, to: Status, actor: string, reason?: string | null): Promise<TransitionResult>;
+  /** Hard delete (privacy). Releases the seat if one was held. */
+  deleteRegistration(id: string): Promise<Registration>;
+  /** Recomputes seat counters from registrations (repair tool). */
+  reconcileSeats(eventId: string): Promise<void>;
+
+  // Content
+  listTeam(): Promise<TeamMember[]>;
+  createTeamMember(data: TeamMemberInput): Promise<TeamMember>;
+  updateTeamMember(id: string, data: TeamMemberInput): Promise<TeamMember>;
+  deleteTeamMember(id: string): Promise<TeamMember>;
+  countTeam(): Promise<number>;
+  listProjects(): Promise<Project[]>;
+  getProjectBySlug(slug: string): Promise<Project | null>;
+  createProject(data: ProjectInput): Promise<Project>;
+  updateProject(id: string, data: ProjectInput): Promise<Project>;
+  deleteProject(id: string): Promise<Project>;
+
+  // Contact messages
+  createMessage(data: { name: string; email: string; message: string }): Promise<void>;
+  listMessages(): Promise<ContactMessage[]>;
+  countUnreadMessages(): Promise<number>;
+  setMessageRead(id: string, read: boolean): Promise<void>;
+  deleteMessage(id: string): Promise<void>;
+
+  // Audit log
+  addAudit(entry: AuditInput): Promise<void>;
+  listAudit(take: number): Promise<AuditLog[]>;
+  listAuditFor(entity: string, entityId: string, take: number): Promise<AuditLog[]>;
+
+  // Admin accounts
+  findAdmin(email: string): Promise<AdminUser | null>;
+  listAdmins(): Promise<AdminUser[]>;
+  /** Creates or updates an account. With `createOnly`, an existing account is left untouched. */
+  upsertAdmin(data: { email: string; name: string; passwordHash: string }, opts?: { createOnly?: boolean }): Promise<void>;
+  setAdminActive(email: string, active: boolean): Promise<void>;
+  touchAdminLogin(email: string): Promise<void>;
+
+  /** Increments a fixed-window rate-limit counter and returns the new count. */
+  hitRateLimit(key: string, windowEnd: Date): Promise<number>;
+}

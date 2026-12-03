@@ -25,7 +25,8 @@ import { reconcileSeatCounters } from "@/lib/repo/registrations";
 import * as content from "@/lib/repo/content";
 import * as events from "@/lib/repo/events";
 import { audit } from "@/lib/repo/audit";
-import { prisma } from "@/lib/db";
+import { store } from "@/lib/data";
+import { countRegistrations } from "@/lib/repo/registrations";
 
 export type ActionResult<T = undefined> = { ok: true; message?: string; data?: T } | { ok: false; error: string };
 
@@ -209,7 +210,7 @@ export async function saveEventAction(id: string | null, fd: FormData) {
 export async function deleteEventAction(id: string) {
   return run(async () => {
     const admin = await requireAdmin("SUPERADMIN");
-    const count = await prisma.registration.count({ where: { eventId: id } });
+    const count = await countRegistrations(id);
     if (count > 0) throw new AppError("CONFLICT", `This event has ${count} registrations. Unpublish it instead of deleting.`);
     await events.deleteEvent(id);
     await audit(admin.email, "event.delete", "Event", id);
@@ -302,7 +303,7 @@ export async function saveAdminUserAction(fd: FormData) {
       .object({ email: z.string().trim().toLowerCase().email(), name: z.string().trim().min(1).max(80), password: z.string().min(10, "Password must be at least 10 characters").max(200) })
       .parse({ email: str(fd, "email"), name: str(fd, "name"), password: str(fd, "password") });
     const passwordHash = await bcrypt.hash(d.password, 12);
-    await prisma.adminUser.upsert({ where: { email: d.email }, update: { name: d.name, passwordHash, active: true }, create: { email: d.email, name: d.name, passwordHash } });
+    await store().upsertAdmin({ email: d.email, name: d.name, passwordHash });
     await audit(admin.email, "admin.upsert", "AdminUser", d.email);
   }, "Account saved");
 }
@@ -311,7 +312,7 @@ export async function setAdminActiveAction(email: string, active: boolean) {
   return run(async () => {
     const admin = await requireAdmin("SUPERADMIN");
     if (email === admin.email && !active) throw new AppError("VALIDATION", "You can't deactivate your own account");
-    await prisma.adminUser.update({ where: { email }, data: { active } });
+    await store().setAdminActive(email, active);
     await audit(admin.email, active ? "admin.activate" : "admin.deactivate", "AdminUser", email);
   }, active ? "Account activated" : "Account deactivated");
 }

@@ -13,3 +13,5 @@ coverage
 firebase-public
 .firebase
 .frontend-build
+firestore-debug.log
+*-debug.log

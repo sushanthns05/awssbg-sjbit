@@ -17,11 +17,10 @@
     "db:reset": "prisma migrate reset --force",
     "admin:create": "tsx scripts/create-admin.ts",
     "postinstall": "prisma generate",
-    "db:pg:schema": "node scripts/postgres-schema.mjs",
-    "db:pg:deploy": "prisma migrate deploy --schema prisma/postgres/schema.prisma",
-    "build:render": "prisma generate --schema prisma/postgres/schema.prisma && prisma migrate deploy --schema prisma/postgres/schema.prisma && tsx prisma/seed.ts && next build",
+    "build:render": "tsx prisma/seed.ts && next build",
     "build:frontend": "node scripts/build-frontend.mjs",
-    "deploy:frontend": "node scripts/build-frontend.mjs && firebase deploy --only hosting:awssbg-sjbit --project surya-4f39a"
+    "deploy:frontend": "node scripts/build-frontend.mjs && firebase deploy --only hosting:awssbg-sjbit --project surya-4f39a",
+    "test:firestore": "firebase emulators:exec --config firebase.emulators.json --only firestore --project demo-awssbg \"vitest run\""
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
@@ -37,6 +36,7 @@
     "bcryptjs": "^3.0.3",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "firebase-admin": "^13.10.0",
     "framer-motion": "^12.43.0",
     "jsqr": "^1.4.0",
     "lucide-react": "^1.87.0",

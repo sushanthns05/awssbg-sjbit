@@ -1,5 +1,6 @@
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { prisma } from "@/lib/db";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { store, type EventPatch } from "@/lib/data";
+import { patchEvent, reg, registrations, SLUG, testEvent, wipe } from "./helpers";
 import { AppError } from "@/lib/errors";
 import { registrationSchema, type RegistrationInput } from "@/lib/validation";
 import {
@@ -18,15 +19,11 @@ import { CsvMeetupVerifier } from "@/lib/meetup/verifier";
 
 vi.spyOn(console, "info").mockImplementation(() => undefined);
 
-const SLUG = "test-event";
 const ADMIN = "admin@test.dev";
 
-async function resetEvent(overrides: Partial<Parameters<typeof prisma.event.create>[0]["data"]> = {}) {
-  await prisma.registration.deleteMany();
-  await prisma.auditLog.deleteMany();
-  await prisma.event.deleteMany();
-  return prisma.event.create({
-    data: {
+async function resetEvent(overrides: EventPatch = {}) {
+  await wipe();
+  return store().createEvent({
       slug: SLUG,
       title: "Test Event",
       tagline: "t",
@@ -39,7 +36,6 @@ async function resetEvent(overrides: Partial<Parameters<typeof prisma.event.crea
       waitlistEnabled: true,
       capacity: 3,
       ...overrides,
-    },
   });
 }
 
@@ -77,9 +73,8 @@ const settings = (over: Partial<EventSettings>): EventSettings => ({
   ...over,
 });
 
-const seats = async () => (await prisma.event.findUniqueOrThrow({ where: { slug: SLUG } })).seatsTaken;
+const seats = async () => (await testEvent()).seatsTaken;
 
-afterAll(() => prisma.$disconnect());
 
 describe("validation", () => {
   it("requires USN for SJBIT students and a college name otherwise", () => {
@@ -123,7 +118,7 @@ describe("submitting applications", () => {
     const d = input();
     const results = await Promise.allSettled(Array.from({ length: 5 }, () => submitApplication(SLUG, d)));
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
-    expect(await prisma.registration.count()).toBe(1);
+    expect(await registrations()).toHaveLength(1);
   });
 
   it("waitlists automatically when all seats are taken, or refuses when waitlist is off", async () => {
@@ -132,14 +127,14 @@ describe("submitting applications", () => {
     await changeStatus(a.id, "APPROVED", ADMIN);
     const b = await submitApplication(SLUG, input());
     expect(b.status).toBe("WAITLISTED");
-    await prisma.event.update({ where: { slug: SLUG }, data: { waitlistEnabled: false } });
+    await patchEvent({ waitlistEnabled: false });
     await expect(submitApplication(SLUG, input())).rejects.toMatchObject({ code: "FULL" });
   });
 
   it("refuses when registrations are closed or outside the window", async () => {
-    await prisma.event.update({ where: { slug: SLUG }, data: { registrationOpen: false } });
+    await patchEvent({ registrationOpen: false });
     await expect(submitApplication(SLUG, input())).rejects.toMatchObject({ code: "CLOSED" });
-    await prisma.event.update({ where: { slug: SLUG }, data: { registrationOpen: true, registrationOpensAt: new Date(Date.now() + 3_600_000) } });
+    await patchEvent({ registrationOpen: true, registrationOpensAt: new Date(Date.now() + 3_600_000) });
     await expect(submitApplication(SLUG, input())).rejects.toMatchObject({ code: "CLOSED" });
   });
 });
@@ -155,7 +150,7 @@ describe("seat allocation", () => {
     expect(ok).toHaveLength(3);
     for (const r of results) if (r.status === "rejected") expect(r.reason).toBeInstanceOf(AppError);
     expect(await seats()).toBe(3);
-    expect(await prisma.registration.count({ where: { status: "APPROVED" } })).toBe(3);
+    expect(await registrations("APPROVED")).toHaveLength(3);
   });
 
   it("releases a seat when an approval is cancelled and lets the next person in", async () => {
@@ -181,14 +176,14 @@ describe("seat allocation", () => {
   it("bulk-approves the oldest N and stops when seats run out", async () => {
     const regs = [];
     for (let i = 0; i < 6; i++) regs.push(await submitApplication(SLUG, input()));
-    const res = await bulkApproveFirstN((await prisma.event.findUniqueOrThrow({ where: { slug: SLUG } })).id, 10, ADMIN);
+    const res = await bulkApproveFirstN((await testEvent()).id, 10, ADMIN);
     expect(res).toEqual({ approved: 3, stoppedFull: true });
-    const approved = await prisma.registration.findMany({ where: { status: "APPROVED" }, orderBy: { createdAt: "asc" } });
+    const approved = await registrations("APPROVED");
     expect(approved.map((a) => a.id)).toEqual(regs.slice(0, 3).map((r) => r.id));
   });
 
   it("honours per-category quotas", async () => {
-    await prisma.event.update({ where: { slug: SLUG }, data: { capacity: 10, externalQuota: 1 } });
+    await patchEvent({ capacity: 10, externalQuota: 1 });
     const ext1 = await submitApplication(SLUG, input({ isSjbit: false, usn: "", collegeName: "RVCE" }));
     const ext2 = await submitApplication(SLUG, input({ isSjbit: false, usn: "", collegeName: "BMSCE" }));
     const sj = await submitApplication(SLUG, input());
@@ -199,11 +194,11 @@ describe("seat allocation", () => {
   });
 
   it("blocks lowering capacity below approved seats unless overridden", async () => {
-    const event = await prisma.event.findUniqueOrThrow({ where: { slug: SLUG } });
+    const event = await testEvent();
     for (let i = 0; i < 2; i++) await changeStatus((await submitApplication(SLUG, input())).id, "APPROVED", ADMIN);
     await expect(updateEventSettings(event.id, settings({ capacity: 1 }), ADMIN)).rejects.toMatchObject({ code: "CAPACITY_BELOW_ALLOCATED" });
     await updateEventSettings(event.id, settings({ capacity: 1, overrideCapacity: true }), ADMIN);
-    const after = await prisma.event.findUniqueOrThrow({ where: { id: event.id } });
+    const after = await testEvent();
     expect(after.capacity).toBe(1);
     expect(after.seatsTaken).toBe(2);
     await expect(changeStatus((await submitApplication(SLUG, input())).id, "APPROVED", ADMIN)).rejects.toMatchObject({ code: "FULL" });
@@ -258,7 +253,7 @@ describe("check-in", () => {
   beforeEach(() => resetEvent({ capacity: 5 }));
 
   it("only admits CONFIRMED attendees, once", async () => {
-    const event = await prisma.event.findUniqueOrThrow({ where: { slug: SLUG } });
+    const event = await testEvent();
     const r = await submitApplication(SLUG, input());
     await changeStatus(r.id, "APPROVED", ADMIN);
     expect(await checkIn({ id: r.id }, event.id, ADMIN)).toMatchObject({ ok: false });
@@ -266,7 +261,7 @@ describe("check-in", () => {
     const results = await Promise.all([checkIn({ token: c.ticketToken! }, event.id, "v1@test"), checkIn({ token: c.ticketToken! }, event.id, "v2@test")]);
     expect(results.filter((x) => x.ok)).toHaveLength(1);
     expect(results.find((x) => !x.ok)).toMatchObject({ ok: false });
-    const done = await prisma.registration.findUniqueOrThrow({ where: { id: r.id } });
+    const done = await reg(r.id);
     expect(done.status).toBe("CHECKED_IN");
     expect(done.checkedInAt).toBeTruthy();
     expect(["v1@test", "v2@test"]).toContain(done.checkedInBy);
@@ -274,7 +269,7 @@ describe("check-in", () => {
   });
 
   it("rejects unknown tickets and tickets for other events", async () => {
-    const event = await prisma.event.findUniqueOrThrow({ where: { slug: SLUG } });
+    const event = await testEvent();
     expect(await checkIn({ token: "nope" }, event.id, ADMIN)).toMatchObject({ ok: false });
     const r = await submitApplication(SLUG, input());
     await changeStatus(r.id, "APPROVED", ADMIN);
@@ -287,19 +282,19 @@ describe("Meetup CSV import end-to-end", () => {
   beforeEach(() => resetEvent({ capacity: 5 }));
 
   it("confirms approved matches, stores pending matches and reports unmatched rows", async () => {
-    const event = await prisma.event.findUniqueOrThrow({ where: { slug: SLUG } });
+    const event = await testEvent();
     const a = await submitApplication(SLUG, input({ meetupIdentifier: "Asha Meetup" }));
     const b = await submitApplication(SLUG, input());
     await changeStatus(a.id, "APPROVED", ADMIN);
     const csv = `Name,Email,RSVP\nAsha Meetup,,Yes\nWhoever,${b.email},Yes\nNobody,nobody@x.com,Yes\n`;
     const preview = await new CsvMeetupVerifier(csv, { dryRun: true }).verify(event.id, ADMIN);
     expect(preview.matched).toHaveLength(2);
-    expect((await prisma.registration.findUniqueOrThrow({ where: { id: a.id } })).status).toBe("APPROVED");
+    expect((await reg(a.id)).status).toBe("APPROVED");
     const report = await new CsvMeetupVerifier(csv).verify(event.id, ADMIN);
     expect(report).toMatchObject({ confirmed: 1, storedForLater: 1 });
     expect(report.unmatched.map((r) => r.name)).toEqual(["Nobody"]);
-    expect((await prisma.registration.findUniqueOrThrow({ where: { id: a.id } })).status).toBe("CONFIRMED");
-    expect((await prisma.registration.findUniqueOrThrow({ where: { id: b.id } })).meetupVerifiedAt).toBeTruthy();
+    expect((await reg(a.id)).status).toBe("CONFIRMED");
+    expect((await reg(b.id)).meetupVerifiedAt).toBeTruthy();
   });
 });
 
@@ -308,11 +303,11 @@ describe("scheduled jobs", () => {
     await resetEvent({ capacity: 5, reminderHours: 1, meetupConfirmHours: 3 });
     const r = await submitApplication(SLUG, input());
     await changeStatus(r.id, "APPROVED", ADMIN);
-    const approvedAt = (await prisma.registration.findUniqueOrThrow({ where: { id: r.id } })).approvedAt!;
+    const approvedAt = (await reg(r.id)).approvedAt!;
     expect(await runScheduledJobs(new Date(approvedAt.getTime() + 2 * 3_600_000))).toEqual({ reminded: 1, expired: 0 });
     expect(await runScheduledJobs(new Date(approvedAt.getTime() + 2.5 * 3_600_000))).toEqual({ reminded: 0, expired: 0 });
     expect(await runScheduledJobs(new Date(approvedAt.getTime() + 4 * 3_600_000))).toEqual({ reminded: 0, expired: 1 });
-    const after = await prisma.registration.findUniqueOrThrow({ where: { id: r.id } });
+    const after = await reg(r.id);
     expect(after.status).toBe("CANCELLED");
     expect(await seats()).toBe(0);
   });
@@ -324,11 +319,11 @@ describe("Meetup visibility", () => {
     const isMeetupVisible = async () => (await snapshotFromDb()).showMeetup;
     await resetEvent();
     expect(await isMeetupVisible()).toBe(true);
-    await prisma.event.update({ where: { slug: SLUG }, data: { registrationClosesAt: new Date(Date.now() - 1000) } });
+    await patchEvent({ registrationClosesAt: new Date(Date.now() - 1000) });
     expect(await isMeetupVisible()).toBe(false);
-    await prisma.event.update({ where: { slug: SLUG }, data: { registrationClosesAt: null, registrationOpen: false } });
+    await patchEvent({ registrationClosesAt: null, registrationOpen: false });
     expect(await isMeetupVisible()).toBe(false);
-    await prisma.event.update({ where: { slug: SLUG }, data: { registrationOpen: true, registrationOpensAt: new Date(Date.now() + 3_600_000) } });
+    await patchEvent({ registrationOpen: true, registrationOpensAt: new Date(Date.now() + 3_600_000) });
     expect(await isMeetupVisible()).toBe(false);
   });
 });
@@ -341,9 +336,9 @@ describe("deleting a registration", () => {
     expect(await seats()).toBe(1);
     const gone = await eraseRegistration(r.id, ADMIN);
     expect(gone).toMatchObject({ meetup: "Delete Me On Meetup", meetupVerified: false });
-    expect(await prisma.registration.findUnique({ where: { id: r.id } })).toBeNull();
+    expect(await store().findRegistration(r.id)).toBeNull();
     expect(await seats()).toBe(0);
-    const log = await prisma.auditLog.findFirst({ where: { action: "registration.deleted", entityId: r.id } });
+    const log = (await store().listAuditFor("Registration", r.id, 10)).find((a) => a.action === "registration.deleted");
     expect(log?.details).not.toContain("Delete Me On Meetup");
   });
 });

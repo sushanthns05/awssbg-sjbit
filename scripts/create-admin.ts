@@ -1,10 +1,15 @@
 /**
- * Create or reset an admin account.
+ * Create or reset an admin account in the active store.
  *   npm run admin:create -- <email> <password> [name]
  * Emails listed in ADMIN_EMAILS become SUPERADMIN; all others are VOLUNTEER (check-in + view only).
  */
-import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
+
+try {
+  process.loadEnvFile(".env");
+} catch {
+  /* use the real environment */
+}
 
 const [email, password, ...nameParts] = process.argv.slice(2);
 if (!email || !password) {
@@ -16,14 +21,9 @@ if (password.length < 10) {
   process.exit(1);
 }
 
-const prisma = new PrismaClient();
-const name = nameParts.join(" ") || email.split("@")[0]!;
-const passwordHash = await bcrypt.hash(password, 12);
-await prisma.adminUser.upsert({
-  where: { email: email.toLowerCase() },
-  update: { passwordHash, active: true, name },
-  create: { email: email.toLowerCase(), name, passwordHash },
-});
-const isSuper = (process.env.ADMIN_EMAILS ?? "").toLowerCase().split(",").map((s) => s.trim()).includes(email.toLowerCase());
-console.log(`Admin ${email} saved as ${isSuper ? "SUPERADMIN" : "VOLUNTEER"}.`);
-await prisma.$disconnect();
+const { store } = await import("../lib/data");
+const address = email.toLowerCase();
+await store().upsertAdmin({ email: address, name: nameParts.join(" ") || address.split("@")[0]!, passwordHash: await bcrypt.hash(password, 12) });
+const isSuper = (process.env.ADMIN_EMAILS ?? "").toLowerCase().split(",").map((s) => s.trim()).includes(address);
+console.log(`Admin ${address} saved as ${isSuper ? "SUPERADMIN" : "VOLUNTEER"} in the ${store().name} store.`);
+process.exit(0);

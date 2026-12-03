@@ -1,6 +1,6 @@
 import { requireAdminPage } from "@/lib/auth";
 import { resolveAdminEvent } from "@/lib/admin-event";
-import { prisma } from "@/lib/db";
+import { listAllForEvent } from "@/lib/repo/registrations";
 import { AdminHeader } from "@/components/admin/ui";
 import { EventPicker } from "@/components/admin/event-picker";
 import { CheckInConsole } from "./console";
@@ -9,10 +9,9 @@ export default async function CheckInPage({ searchParams }: { searchParams: Prom
   await requireAdminPage("VOLUNTEER");
   const { event, events } = await resolveAdminEvent((await searchParams).event);
   if (!event) return <AdminHeader title="Check-in" description="No events with registration yet." />;
-  const [checkedIn, confirmed] = await Promise.all([
-    prisma.registration.count({ where: { eventId: event.id, status: "CHECKED_IN" } }),
-    prisma.registration.count({ where: { eventId: event.id, status: "CONFIRMED" } }),
-  ]);
+  const regs = await listAllForEvent(event.id, ["CHECKED_IN", "CONFIRMED"]);
+  const checkedIn = regs.filter((r) => r.status === "CHECKED_IN").length;
+  const confirmed = regs.length - checkedIn;
   return (
     <>
       <AdminHeader title="Check-in" description={`${event.title} · ${checkedIn} checked in · ${confirmed} confirmed still to arrive`}>

@@ -3,7 +3,7 @@ import { getServerSession } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { redirect } from "next/navigation";
-import { prisma } from "@/lib/db";
+import { store } from "@/lib/data";
 import { rateLimit } from "@/lib/rate-limit";
 import { AppError } from "@/lib/errors";
 
@@ -38,11 +38,11 @@ export const authOptions: NextAuthOptions = {
         const password = credentials?.password ?? "";
         if (!email || !password || password.length > 200) return null;
         if (!(await rateLimit(`login:${email}`, 10, 15 * 60))) return null;
-        const user = await prisma.adminUser.findUnique({ where: { email } });
+        const user = await store().findAdmin(email);
         // Compare even when the user doesn't exist so timing doesn't reveal valid emails.
         const ok = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
         if (!user || !user.active || !ok) return null;
-        await prisma.adminUser.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
+        await store().touchAdminLogin(user.email);
         return { id: user.id, email: user.email, name: user.name };
       },
     }),
@@ -72,7 +72,7 @@ export async function getAdmin(): Promise<AdminSession | null> {
   const session = await getServerSession(authOptions);
   const email = session?.user?.email?.toLowerCase();
   if (!email) return null;
-  const user = await prisma.adminUser.findUnique({ where: { email } });
+  const user = await store().findAdmin(email);
   if (!user || !user.active) return null;
   return { email, name: user.name, role: roleFor(email) };
 }

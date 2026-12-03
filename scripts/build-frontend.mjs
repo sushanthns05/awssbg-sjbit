@@ -8,7 +8,7 @@
  * seats, registration state and Meetup visibility stay live in the browser.
  * Output: ./firebase-public (deploy with `firebase deploy --only hosting`).
  */
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, symlinkSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 
@@ -41,6 +41,20 @@ for (const entry of readdirSync(ROOT)) {
 }
 symlinkSync(path.join(ROOT, "node_modules"), path.join(WORK, "node_modules"), "junction");
 
+// Fetch the public content once (the free Render plan can take up to a minute to wake up).
+const SNAPSHOT = path.join(WORK, ".snapshot.json");
+let snapshotEnv = {};
+try {
+  console.log("Fetching content from the backend (can take up to a minute if it is asleep)…");
+  const res = await fetch(`${API_BASE}/api/public/snapshot`, { signal: AbortSignal.timeout(75_000) });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  writeFileSync(SNAPSHOT, await res.text());
+  snapshotEnv = { SNAPSHOT_FILE: SNAPSHOT };
+  console.log("  using live content from the backend");
+} catch (e) {
+  console.warn(`  backend unreachable (${e.message}); using /content files`);
+}
+
 const res = spawnSync(process.execPath, [path.join(ROOT, "node_modules/next/dist/bin/next"), "build"], {
   cwd: WORK,
   stdio: "inherit",
@@ -51,6 +65,7 @@ const res = spawnSync(process.execPath, [path.join(ROOT, "node_modules/next/dist
     NEXT_PUBLIC_API_BASE: API_BASE,
     NEXT_PUBLIC_SITE_URL: SITE_URL,
     NEXT_TELEMETRY_DISABLED: "1",
+    ...snapshotEnv,
   },
 });
 if (res.status !== 0) process.exit(res.status ?? 1);

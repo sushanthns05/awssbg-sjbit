@@ -1,21 +1,27 @@
 /**
- * Seeds the Launch Event, team roster and sample projects from /content, plus an optional first admin.
- * Safe to re-run: existing rows are kept (events/projects matched by slug; team only seeded when empty).
+ * Seeds the Launch Event, team roster and projects from /content, plus an optional first admin, into
+ * the active store (SQLite locally, Firestore when DATA_BACKEND=firestore).
+ * Safe to re-run: existing events/projects (matched by slug) and an existing team are left untouched.
  */
-import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { launchEvent } from "../content/launch-event";
 import { otherEvents } from "../content/events";
 import { members } from "../content/team";
 import { projects } from "../content/projects";
 
-const prisma = new PrismaClient();
+try {
+  process.loadEnvFile(".env");
+} catch {
+  /* no .env file (e.g. on Render): use the real environment */
+}
 
 async function main() {
-  await prisma.event.upsert({
-    where: { slug: launchEvent.slug },
-    update: {},
-    create: {
+  const { store } = await import("../lib/data");
+  const db = store();
+  console.log(`Seeding the ${db.name} store…`);
+
+  if (!(await db.getEventBySlug(launchEvent.slug))) {
+    await db.createEvent({
       slug: launchEvent.slug,
       title: launchEvent.title,
       tagline: launchEvent.tagline,
@@ -36,62 +42,66 @@ async function main() {
       capacity: launchEvent.capacity,
       meetupConfirmHours: launchEvent.meetupConfirmHours,
       reminderHours: launchEvent.reminderHours,
-    },
-  });
-
-  for (const e of otherEvents) {
-    await prisma.event.upsert({
-      where: { slug: e.slug },
-      update: {},
-      create: { ...e, startsAt: new Date(e.startsAt), endsAt: new Date(e.endsAt), tags: JSON.stringify(e.tags), published: true },
     });
+    console.log(`  + event ${launchEvent.slug}`);
   }
 
-  if ((await prisma.teamMember.count()) === 0) {
-    const counters = new Map<string, number>();
+  for (const e of otherEvents) {
+    if (await db.getEventBySlug(e.slug)) continue;
+    await db.createEvent({ ...e, startsAt: new Date(e.startsAt), endsAt: new Date(e.endsAt), tags: JSON.stringify(e.tags), published: true });
+    console.log(`  + event ${e.slug}`);
+  }
+
+  if ((await db.countTeam()) === 0) {
+    const order = new Map<string, number>();
     for (const m of members) {
-      const order = counters.get(m.team) ?? 0;
-      counters.set(m.team, order + 1);
-      await prisma.teamMember.create({ data: { ...m, vacant: m.vacant ?? false, order } });
+      const n = order.get(m.team) ?? 0;
+      order.set(m.team, n + 1);
+      await db.createTeamMember({
+        name: m.name,
+        team: m.team,
+        tier: m.tier,
+        title: m.title,
+        photo: m.photo ?? null,
+        linkedin: m.linkedin ?? null,
+        github: m.github ?? null,
+        email: m.email ?? null,
+        vacant: m.vacant ?? false,
+        order: n,
+      });
     }
+    console.log(`  + ${members.length} team members`);
   }
 
   for (const [i, p] of projects.entries()) {
-    await prisma.project.upsert({
-      where: { slug: p.slug },
-      update: {},
-      create: {
-        slug: p.slug,
-        title: p.title,
-        description: p.description,
-        tags: JSON.stringify(p.tags),
-        tech: JSON.stringify(p.tech),
-        contributors: JSON.stringify(p.contributors),
-        githubUrl: p.githubUrl ?? null,
-        demoUrl: p.demoUrl ?? null,
-        featured: p.featured ?? false,
-        placeholder: p.placeholder ?? false,
-        order: i,
-      },
+    if (await db.getProjectBySlug(p.slug)) continue;
+    await db.createProject({
+      slug: p.slug,
+      title: p.title,
+      description: p.description,
+      tags: JSON.stringify(p.tags),
+      tech: JSON.stringify(p.tech),
+      contributors: JSON.stringify(p.contributors),
+      githubUrl: p.githubUrl ?? null,
+      demoUrl: p.demoUrl ?? null,
+      featured: p.featured ?? false,
+      placeholder: p.placeholder ?? false,
+      order: i,
     });
+    console.log(`  + project ${p.slug}`);
   }
 
   const email = process.env.SEED_ADMIN_EMAIL?.trim().toLowerCase();
   const password = process.env.SEED_ADMIN_PASSWORD;
   if (email && password) {
-    await prisma.adminUser.upsert({
-      where: { email },
-      update: {},
-      create: { email, name: "Admin", passwordHash: await bcrypt.hash(password, 12) },
-    });
-    console.log(`Admin account ready: ${email}${process.env.ADMIN_EMAILS?.toLowerCase().includes(email) ? " (SUPERADMIN)" : " (add it to ADMIN_EMAILS for superadmin)"}`);
+    await db.upsertAdmin({ email, name: "Admin", passwordHash: await bcrypt.hash(password, 12) }, { createOnly: true });
+    const isSuper = (process.env.ADMIN_EMAILS ?? "").toLowerCase().split(",").map((s) => s.trim()).includes(email);
+    console.log(`  admin account ready: ${email}${isSuper ? " (SUPERADMIN)" : " (add it to ADMIN_EMAILS for superadmin)"}`);
   }
   console.log("Seed complete.");
 }
 
-main()
-  .catch((e) => {
-    console.error(e);
-    process.exit(1);
-  })
-  .finally(() => prisma.$disconnect());
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

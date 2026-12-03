@@ -1,6 +1,6 @@
-import type { Event } from "@prisma/client";
-import { prisma } from "@/lib/db";
-import { AppError, isUniqueViolation } from "@/lib/errors";
+import type { Event } from "@/lib/data";
+import { store } from "@/lib/data";
+import { AppError } from "@/lib/errors";
 import { newApplicationCode, newToken } from "@/lib/domain/ids";
 import { registrationState, seatsLeftFor, type SeatCategory } from "@/lib/domain/event";
 import { statusMeta, type Status } from "@/lib/domain/status";
@@ -14,7 +14,6 @@ import {
   createRegistration,
   deleteRegistration,
   findByTicketToken,
-  findDuplicate,
   findRegistration,
   listByStatus,
   updateRegistrationFields,
@@ -56,56 +55,36 @@ export async function submitApplication(slug: string, data: RegistrationData, no
     throw new AppError(state.reason === "full" ? "FULL" : "CLOSED", msg);
   }
 
-  const usn = data.isSjbit ? data.usn : data.usn || undefined;
-  const dup = await findDuplicate(event.id, data.email, usn);
-  if (dup) {
-    throw new AppError(
-      "DUPLICATE",
-      dup.email === data.email
-        ? "An application with this email already exists for this event. Use 'Check status' to see it."
-        : "An application with this USN already exists for this event.",
-    );
-  }
+  const usn = data.usn || undefined;
 
   // Pending applications don't hold seats; only the waitlist decision depends on availability right now.
   const hasSeat = seatsLeftFor(event, category) > 0;
   if (!hasSeat && !event.waitlistEnabled) throw new AppError("FULL", "All seats are taken.");
   const status: Status = hasSeat ? "PENDING_REVIEW" : "WAITLISTED";
 
-  for (let attempt = 0; attempt < 3; attempt++) {
-    try {
-      const reg = await createRegistration({
-        eventId: event.id,
-        status,
-        seatCategory: category,
-        fullName: data.fullName,
-        email: data.email,
-        phone: data.phone,
-        usn: usn ?? null,
-        collegeName: data.isSjbit ? SJBIT_NAME : data.collegeName!,
-        department: data.department,
-        yearOfStudy: data.yearOfStudy,
-        heardFrom: data.heardFrom,
-        awsExperience: data.awsExperience,
-        interests: JSON.stringify(data.interests),
-        meetupIdentifier: data.meetupIdentifier,
-        accessibilityNeeds: data.accessibilityNeeds ?? null,
-        consentAt: now,
-        applicationCode: newApplicationCode(),
-        statusToken: newToken(32),
-      });
-      await notify(EMAIL_FOR_STATUS[status], reg);
-      return reg;
-    } catch (e) {
-      if (isUniqueViolation(e)) {
-        const target = String(e.meta?.target ?? "");
-        if (target.includes("applicationCode") || target.includes("statusToken")) continue; // astronomically rare; retry
-        throw new AppError("DUPLICATE", "An application with these details already exists for this event.");
-      }
-      throw e;
-    }
-  }
-  throw new AppError("CONFLICT", "Could not create the application. Please try again.");
+  // The store enforces one application per email and per USN for each event (throws DUPLICATE).
+  const reg = await createRegistration({
+    eventId: event.id,
+    status,
+    seatCategory: category,
+    fullName: data.fullName,
+    email: data.email,
+    phone: data.phone,
+    usn: usn ?? null,
+    collegeName: data.isSjbit ? SJBIT_NAME : data.collegeName!,
+    department: data.department,
+    yearOfStudy: data.yearOfStudy,
+    heardFrom: data.heardFrom,
+    awsExperience: data.awsExperience,
+    interests: JSON.stringify(data.interests),
+    meetupIdentifier: data.meetupIdentifier,
+    accessibilityNeeds: data.accessibilityNeeds ?? null,
+    consentAt: now,
+    applicationCode: newApplicationCode(),
+    statusToken: newToken(32),
+  });
+  await notify(EMAIL_FOR_STATUS[status], reg);
+  return reg;
 }
 
 /* ------------------------------------------------------------------ */
@@ -282,10 +261,10 @@ export async function updateEventSettings(eventId: string, s: EventSettings, act
   if (problems.length && !overrideCapacity) {
     throw new AppError("CAPACITY_BELOW_ALLOCATED", `Blocked: ${problems.join("; ")}. Tick "override" to save anyway (no one loses their seat; new approvals stop until enough seats free up).`);
   }
-  // Guard against an approval landing between the check above and this write.
-  const where = overrideCapacity ? { id: eventId } : { id: eventId, seatsTaken: { lte: data.capacity } };
-  const res = await prisma.event.updateMany({ where, data });
-  if (res.count !== 1) throw new AppError("CONFLICT", "Seats changed while saving. Reload and try again.");
+  // The store re-checks seats at write time, so an approval landing in between can't slip past.
+  if (!(await store().saveEventSettings(eventId, data, !overrideCapacity))) {
+    throw new AppError("CONFLICT", "Seats changed while saving. Reload and try again.");
+  }
   await audit(actor, "event.settings", "Event", eventId, { before: pickSettings(event), after: data, overrideCapacity });
 }
 
@@ -305,7 +284,7 @@ function pickSettings(e: Event) {
 /* ------------------------------------------------------------------ */
 
 export async function runScheduledJobs(now = new Date()) {
-  const events = await prisma.event.findMany({ where: { hasRegistration: true, endsAt: { gt: now } } });
+  const events = (await store().listEvents()).filter((e) => e.hasRegistration && e.endsAt > now);
   let reminded = 0;
   let expired = 0;
   for (const ev of events) {
