@@ -16,8 +16,8 @@ export const launchEvent = {
   venue: "SJB Institute of Technology, Bengaluru",
   venueDetail: "TODO: exact hall / auditorium",
   meetupUrl: "https://www.meetup.com/aws-sbg-at-sjb-institute-of-technology/",
-  /** TODO: admins should set the real capacity from the dashboard. */
-  capacity: 100,
+  /** Default seat capacity; admins can change it any time from /admin/events. */
+  capacity: 180,
   meetupConfirmHours: 72,
   reminderHours: 48,
   tags: ["Launch", "Community", "Cloud"],
