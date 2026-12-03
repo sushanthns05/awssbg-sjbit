@@ -10,6 +10,7 @@ import { AdminHeader, Panel, Stat } from "@/components/admin/ui";
 import { BarList, DailyChart } from "@/components/admin/charts";
 import { EventPicker } from "@/components/admin/event-picker";
 import { ActionButton } from "@/components/admin/action-button";
+import { NewMessages } from "@/components/admin/new-messages";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { reconcileSeatsAction, runJobsAction } from "../actions";
@@ -18,7 +19,15 @@ export default async function Overview({ searchParams }: { searchParams: Promise
   const admin = await requireAdminPage();
   const sp = await searchParams;
   const { event, events } = await resolveAdminEvent(sp.event);
-  if (!event) return <AdminHeader title="Overview" description="No events with registration yet. Create one under Events & seats." />;
+  const messages = admin.role === "SUPERADMIN" ? <NewMessages /> : null;
+  if (!event) {
+    return (
+      <>
+        {messages}
+        <AdminHeader title="Overview" description="No events with registration yet. Create one under Events & seats." />
+      </>
+    );
+  }
   const s = await registrationStats(event.id);
   const n = (k: keyof typeof s.byStatus) => s.byStatus[k] ?? 0;
   const total = Object.values(s.byStatus).reduce((a, b) => a + (b ?? 0), 0);
@@ -26,6 +35,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
   return (
     <>
       {sp.denied && <p role="alert" className="mb-6 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm">That page is for superadmins only.</p>}
+      {messages}
       <AdminHeader title="Overview" description={`${event.title} · ${formatEventWindow(event.startsAt, event.endsAt)}`}>
         <EventPicker events={events} value={event.id} />
         <Badge tone={event.registrationOpen ? "success" : "neutral"}>{event.registrationOpen ? "Registration open" : "Registration closed"}</Badge>
