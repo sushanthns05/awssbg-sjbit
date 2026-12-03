@@ -55,7 +55,15 @@ export const registrationSchema = z
       .string()
       .optional()
       .transform((v) => (v ? clean(v).toUpperCase().replace(/\s/g, "") : ""))
-      .pipe(z.string().max(15).regex(/^[0-9A-Z]*$/, "USN should only contain letters and numbers"))
+      .pipe(
+        z
+          .string()
+          .min(1, "Enter your USN")
+          .min(6, "Enter your full USN")
+          .max(15, "USN is too long")
+          .regex(/^[0-9A-Z]*$/, "USN should only contain letters and numbers"),
+      )
+      // Keeps the output type in line with the form's input type (always set at runtime).
       .transform((v) => v || undefined),
     collegeName: optionalText(150),
     department: text(2, 100),
@@ -70,8 +78,6 @@ export const registrationSchema = z
     website: z.string().max(200).optional(),
   })
   .superRefine((v, ctx) => {
-    if (v.isSjbit && !v.usn) ctx.addIssue({ code: "custom", path: ["usn"], message: "USN is required for SJBIT students" });
-    if (v.isSjbit && v.usn && v.usn.length < 6) ctx.addIssue({ code: "custom", path: ["usn"], message: "Enter your full USN" });
     if (!v.isSjbit && (!v.collegeName || v.collegeName.length < 2))
       ctx.addIssue({ code: "custom", path: ["collegeName"], message: "Enter your college name" });
   });

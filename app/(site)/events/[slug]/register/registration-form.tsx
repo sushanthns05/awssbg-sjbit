@@ -29,7 +29,7 @@ export function RegistrationForm({ slug, meetupUrl, waitlist }: { slug: string; 
   const [serverError, setServerError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [slow, setSlow] = useState(false);
-  const { register, handleSubmit, watch, formState, setError, setFocus } = useForm<RegistrationInput, unknown, RegistrationData>({
+  const { register, handleSubmit, watch, formState, setError, setFocus, setValue, trigger, getValues } = useForm<RegistrationInput, unknown, RegistrationData>({
     resolver: zodResolver(registrationSchema),
     defaultValues: { isSjbit: true, interests: [], consent: false as unknown as true },
     mode: "onTouched",
@@ -55,6 +55,11 @@ export function RegistrationForm({ slug, meetupUrl, waitlist }: { slug: string; 
       setServerError(body.error ?? "Something went wrong. Please try again.");
     },
     (errs) => {
+      // The college-name rule depends on the toggle, so the schema only checks it once every other field is valid.
+      // Flag it straight away so people see every problem in one go.
+      if (!getValues("isSjbit") && (getValues("collegeName") ?? "").trim().length < 2) {
+        setError("collegeName", { message: "Enter your college name" });
+      }
       const first = Object.keys(errs)[0] as keyof RegistrationInput | undefined;
       if (first) setFocus(first);
     },
@@ -159,28 +164,33 @@ export function RegistrationForm({ slug, meetupUrl, waitlist }: { slug: string; 
             { v: true, label: "SJBIT student" },
             { v: false, label: "Another college" },
           ].map((o) => (
-            <label
+            <button
               key={String(o.v)}
+              type="button"
+              role="radio"
+              aria-checked={isSjbit === o.v}
+              onClick={() => {
+                setValue("isSjbit", o.v, { shouldDirty: true });
+                if (formState.isSubmitted) void trigger(["usn", "collegeName"]);
+              }}
               className={cn(
-                "flex cursor-pointer items-center justify-center rounded-xl border px-4 py-3 text-sm font-medium transition has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand",
-                isSjbit === o.v ? "border-brand bg-brand/10" : "border-line hover:border-brand/50",
+                "flex items-center justify-center rounded-xl border px-4 py-3 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand",
+                isSjbit === o.v ? "border-brand bg-brand/10 text-fg" : "border-line text-muted hover:border-brand/50 hover:text-fg",
               )}
             >
-              <input type="radio" className="sr-only" value={String(o.v)} checked={isSjbit === o.v} {...register("isSjbit", { setValueAs: (v) => v === true || v === "true" })} />
               {o.label}
-            </label>
+            </button>
           ))}
         </div>
         <div className="grid gap-5 sm:grid-cols-2">
-          {isSjbit ? (
-            <Field label="USN" htmlFor="usn" error={e.usn?.message} hint="e.g. 1JB23CS001" required>
-              <input id="usn" className="field uppercase" autoComplete="off" aria-invalid={!!e.usn} aria-describedby={e.usn ? "usn-error" : "usn-hint"} {...register("usn")} />
-            </Field>
-          ) : (
+          {!isSjbit && (
             <Field label="College name" htmlFor="collegeName" error={e.collegeName?.message} required>
-              <input id="collegeName" className="field" autoComplete="organization" aria-invalid={!!e.collegeName} aria-describedby={describedBy("collegeName", !!e.collegeName)} {...register("collegeName")} />
+              <input id="collegeName" className="field" autoComplete="organization" placeholder="e.g. RV College of Engineering" aria-invalid={!!e.collegeName} aria-describedby={describedBy("collegeName", !!e.collegeName)} {...register("collegeName")} />
             </Field>
           )}
+          <Field label="USN" htmlFor="usn" error={e.usn?.message} hint={isSjbit ? "e.g. 1JB23CS001" : "Your university seat number / roll number"} required>
+            <input id="usn" className="field uppercase" autoComplete="off" aria-invalid={!!e.usn} aria-describedby={e.usn ? "usn-error" : "usn-hint"} {...register("usn")} />
+          </Field>
           <Field label="Department / branch" htmlFor="department" error={e.department?.message} required>
             <input id="department" className="field" placeholder="e.g. Computer Science" aria-invalid={!!e.department} aria-describedby={describedBy("department", !!e.department)} {...register("department")} />
           </Field>

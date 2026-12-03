@@ -77,11 +77,12 @@ const seats = async () => (await testEvent()).seatsTaken;
 
 
 describe("validation", () => {
-  it("requires USN for SJBIT students and a college name otherwise", () => {
+  it("requires a USN from everyone and a college name from other colleges", () => {
     const base = { ...input(), consent: true as const };
     expect(registrationSchema.safeParse({ ...base, usn: "" }).success).toBe(false);
-    expect(registrationSchema.safeParse({ ...base, isSjbit: false, usn: "", collegeName: "" }).success).toBe(false);
-    expect(registrationSchema.safeParse({ ...base, isSjbit: false, usn: "", collegeName: "RVCE" }).success).toBe(true);
+    expect(registrationSchema.safeParse({ ...base, isSjbit: false, collegeName: "" }).success).toBe(false);
+    expect(registrationSchema.safeParse({ ...base, isSjbit: false, usn: "", collegeName: "RVCE" }).success).toBe(false);
+    expect(registrationSchema.safeParse({ ...base, isSjbit: false, usn: "1RV23CS001", collegeName: "RVCE" }).success).toBe(true);
   });
 
   it("normalises email and USN", () => {
@@ -184,8 +185,8 @@ describe("seat allocation", () => {
 
   it("honours per-category quotas", async () => {
     await patchEvent({ capacity: 10, externalQuota: 1 });
-    const ext1 = await submitApplication(SLUG, input({ isSjbit: false, usn: "", collegeName: "RVCE" }));
-    const ext2 = await submitApplication(SLUG, input({ isSjbit: false, usn: "", collegeName: "BMSCE" }));
+    const ext1 = await submitApplication(SLUG, input({ isSjbit: false, usn: "1RV23CS001", collegeName: "RVCE" }));
+    const ext2 = await submitApplication(SLUG, input({ isSjbit: false, usn: "1BM23CS001", collegeName: "BMSCE" }));
     const sj = await submitApplication(SLUG, input());
     await changeStatus(ext1.id, "APPROVED", ADMIN);
     await expect(changeStatus(ext2.id, "APPROVED", ADMIN)).rejects.toMatchObject({ code: "FULL" });

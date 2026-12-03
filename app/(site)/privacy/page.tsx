@@ -17,7 +17,7 @@ export default function PrivacyPage() {
           <div>
             <h2>What we collect</h2>
             <p>
-              When you register for an event: your name, email, phone/WhatsApp number, USN (SJBIT students only), college, department, year of study,
+              When you register for an event: your name, email, phone/WhatsApp number, USN, college, department, year of study,
               how you heard about us, AWS experience, interests, your Meetup name or email, and any accessibility or dietary needs you choose to share.
               When you use the contact form: your name, email and message.
             </p>
