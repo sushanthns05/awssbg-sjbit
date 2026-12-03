@@ -121,6 +121,7 @@ model TeamMember {
   photo     String?
   linkedin  String?
   github    String?
+  email     String? // optional public contact email shown on the member card
   vacant    Boolean  @default(false)
   order     Int      @default(0)
   createdAt DateTime @default(now())

@@ -7,7 +7,7 @@ const config: Config = {
     container: { center: true, padding: { DEFAULT: "1.25rem", lg: "2rem" }, screens: { "2xl": "1240px" } },
     extend: {
       colors: {
-        ink: { DEFAULT: "#0B1220", 900: "#070C16", 800: "#0B1220", 700: "#111A2E", 600: "#18233B", 500: "#243150" },
+        ink: { DEFAULT: "#04070D", 900: "#020409", 800: "#070B14", 700: "#0C1322", 600: "#141D33", 500: "#1E2A47" },
         brand: { DEFAULT: "#FF9900", 400: "#FFAD33", 500: "#FF9900", 600: "#E68A00" },
         cyan: { glow: "#22D3EE" },
         violet: { glow: "#AC49FC" },

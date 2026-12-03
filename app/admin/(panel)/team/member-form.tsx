@@ -25,6 +25,7 @@ export function MemberForm({ m }: { m?: TeamMember }) {
         <Input label="Photo" name="photo" defaultValue={m?.photo ?? ""} placeholder="/team/name.jpg" hint="Put the file in /public/team" />
         <Input label="LinkedIn URL" name="linkedin" type="url" defaultValue={m?.linkedin ?? ""} />
         <Input label="GitHub URL" name="github" type="url" defaultValue={m?.github ?? ""} />
+        <Input label="Public email (optional)" name="email" type="email" defaultValue={m?.email ?? ""} hint="Shown on the team page" />
         <Input label="Order" name="order" type="number" min={0} defaultValue={m?.order ?? 0} />
       </div>
       <Check name="vacant" label="Vacant slot (shown as “Open position”)" defaultChecked={m?.vacant} />

@@ -14,7 +14,7 @@ import { focusAreas, hero, pillars } from "@/content/home";
 import { site } from "@/content/site";
 import { getFeaturedEvent, countPublishedEvents, isMeetupVisible } from "@/lib/repo/events";
 import { countActiveMembers, listFeaturedProjects, countRealProjects, listTeamMembers } from "@/lib/repo/content";
-import { registrationState, seatsLeft } from "@/lib/domain/event";
+import { registrationState, seatsLeft, venueLine } from "@/lib/domain/event";
 import { formatDate, formatTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -152,7 +152,7 @@ export default async function HomePage() {
       {event && (
         <Section className="pt-0 sm:pt-0">
           <Reveal>
-            <div className="noise relative overflow-hidden rounded-[2rem] border border-brand/30 bg-gradient-to-br from-ink-700 via-ink to-ink-900 p-8 text-white sm:p-14">
+            <div className="noise relative overflow-hidden rounded-[2rem] border border-brand/30 bg-gradient-to-br from-ink-700 via-ink-800 to-ink-900 p-8 text-white sm:p-14">
               <div className="bg-grid absolute inset-0 opacity-60 [--grid:255_255_255]" aria-hidden />
               <div className="absolute -right-24 -top-24 h-80 w-80 rounded-full bg-brand/30 blur-3xl" aria-hidden />
               <div className="absolute -bottom-32 left-10 h-80 w-80 rounded-full bg-violet-glow/25 blur-3xl" aria-hidden />
@@ -164,7 +164,7 @@ export default async function HomePage() {
                   <ul className="mt-8 grid gap-3 text-sm text-white/85 sm:grid-cols-2">
                     <li className="flex items-center gap-2"><CalendarDays className="h-4 w-4 text-brand" />{formatDate(event.startsAt)}</li>
                     <li className="flex items-center gap-2"><Clock className="h-4 w-4 text-brand" />{formatTime(event.startsAt)} – {formatTime(event.endsAt)} IST</li>
-                    <li className="flex items-center gap-2"><MapPin className="h-4 w-4 text-brand" />{event.venue}</li>
+                    <li className="flex items-center gap-2"><MapPin className="h-4 w-4 shrink-0 text-brand" />{venueLine(event)}</li>
                     {event.hasRegistration && (
                       <li className="flex items-center gap-2"><Users className="h-4 w-4 text-brand" />{seatsLeft(event)} of {event.capacity} seats left</li>
                     )}

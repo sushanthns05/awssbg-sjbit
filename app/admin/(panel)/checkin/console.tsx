@@ -134,7 +134,7 @@ export function CheckInConsole({ eventId }: { eventId: string }) {
       </div>
 
       <div className="space-y-4">
-        <div aria-live="assertive">
+        <div aria-live="assertive" className="fixed inset-x-3 bottom-3 z-50 lg:static">
           {busy && !result && <div className="glass grid h-48 place-items-center"><Loader2 className="h-8 w-8 animate-spin" /></div>}
           {result && (
             <button type="button" onClick={() => setResult(null)} className={`w-full rounded-3xl p-8 text-left text-white shadow-xl transition ${result.ok ? "bg-emerald-600" : "bg-red-600"}`}>

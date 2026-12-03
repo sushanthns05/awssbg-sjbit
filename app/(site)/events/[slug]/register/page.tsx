@@ -5,7 +5,7 @@ import { ArrowLeft, CalendarDays, MapPin } from "lucide-react";
 import { Section } from "@/components/ui/section";
 import { LiveSeats } from "@/components/events/live-seats";
 import { getEventBySlug } from "@/lib/repo/events";
-import { publicSeatInfo } from "@/lib/domain/event";
+import { publicSeatInfo, venueLine } from "@/lib/domain/event";
 import { formatDate, formatTime } from "@/lib/format";
 import { site } from "@/content/site";
 import { RegistrationForm } from "./registration-form";
@@ -52,7 +52,7 @@ export default async function RegisterPage({ params }: Props) {
             <LiveSeats slug={event.slug} initial={seat} />
             <ul className="space-y-2 border-t border-line/70 pt-4 text-sm text-muted">
               <li className="flex items-center gap-2"><CalendarDays className="h-4 w-4 text-accent" /> {formatDate(event.startsAt)}, {formatTime(event.startsAt)} – {formatTime(event.endsAt)} IST</li>
-              <li className="flex items-center gap-2"><MapPin className="h-4 w-4 text-accent" /> {event.venue}</li>
+              <li className="flex items-center gap-2"><MapPin className="h-4 w-4 shrink-0 text-accent" /> {venueLine(event)}</li>
             </ul>
           </div>
           <p className="px-1 text-sm text-muted">

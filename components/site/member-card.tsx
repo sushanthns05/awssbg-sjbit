@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { UserPlus } from "lucide-react";
+import { Mail, UserPlus } from "lucide-react";
 import type { TeamMember } from "@prisma/client";
 import { GithubIcon, LinkedinIcon } from "./brand-icons";
 import { cn, initials } from "@/lib/utils";
@@ -26,7 +26,8 @@ export function MemberCard({ m, size = "md", label }: { m: TeamMember; size?: "l
   const links = [
     m.linkedin && { href: m.linkedin, label: `${m.name} on LinkedIn`, Icon: LinkedinIcon },
     m.github && { href: m.github, label: `${m.name} on GitHub`, Icon: GithubIcon },
-  ].filter(Boolean) as { href: string; label: string; Icon: typeof GithubIcon }[];
+    m.email && { href: `mailto:${m.email}`, label: `Email ${m.name}`, Icon: Mail },
+  ].filter(Boolean) as { href: string; label: string; Icon: React.ComponentType<{ className?: string }> }[];
 
   return (
     <article className={cn("glass glow-hover group relative overflow-hidden", size === "lg" ? "p-7" : "p-5")}>
@@ -41,7 +42,7 @@ export function MemberCard({ m, size = "md", label }: { m: TeamMember; size?: "l
         {links.length > 0 && (
           <div className="absolute inset-x-0 bottom-0 flex justify-center gap-2 bg-gradient-to-t from-black/70 to-transparent p-3 opacity-100 transition duration-300 sm:translate-y-full sm:opacity-0 sm:group-focus-within:translate-y-0 sm:group-focus-within:opacity-100 sm:group-hover:translate-y-0 sm:group-hover:opacity-100">
             {links.map(({ href, label: l, Icon }) => (
-              <a key={href} href={href} target="_blank" rel="noopener noreferrer" aria-label={l} className="grid h-9 w-9 place-items-center rounded-full bg-white/90 text-ink transition hover:bg-brand">
+              <a key={href} href={href} target={href.startsWith("mailto:") ? undefined : "_blank"} rel="noopener noreferrer" aria-label={l} className="grid h-9 w-9 place-items-center rounded-full bg-white/90 text-ink transition hover:bg-brand">
                 <Icon className="h-4 w-4" />
               </a>
             ))}

@@ -15,11 +15,11 @@
     color-scheme: light;
   }
   .dark {
-    --bg: 11 18 32;
+    --bg: 4 7 13;
     --fg: 232 236 244;
     --muted: 156 166 186;
-    --card: 17 26 46;
-    --line: 36 49 80;
+    --card: 11 16 29;
+    --line: 30 40 66;
     --accent: 255 153 0;
     --grid: 255 255 255;
     color-scheme: dark;

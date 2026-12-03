@@ -21,8 +21,8 @@ export const site = {
   },
   meetupUrl: "https://www.meetup.com/aws-sbg-at-sjb-institute-of-technology/",
   socials: {
-    instagram: "https://instagram.com/TODO-handle", // TODO
-    linkedin: "https://www.linkedin.com/company/TODO-page", // TODO
+    instagram: "https://www.instagram.com/awssbg_sjbit/",
+    linkedin: "https://www.linkedin.com/company/aws-student-builder-community/",
     meetup: "https://www.meetup.com/aws-sbg-at-sjb-institute-of-technology/",
     github: "https://github.com/TODO-org", // TODO
     whatsapp: "https://chat.whatsapp.com/TODO-invite", // TODO

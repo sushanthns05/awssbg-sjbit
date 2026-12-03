@@ -217,6 +217,7 @@ export async function saveTeamMemberAction(id: string | null, fd: FormData) {
       photo: str(fd, "photo"),
       linkedin: str(fd, "linkedin"),
       github: str(fd, "github"),
+      email: str(fd, "email"),
       vacant: bool(fd, "vacant"),
       order: str(fd, "order") || 0,
     });

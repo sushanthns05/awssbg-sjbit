@@ -15,7 +15,7 @@ export const socialLinks = [
 export function SocialLinks({ className = "", showMeetup }: { className?: string; showMeetup: boolean }) {
   return (
     <ul className={`flex flex-wrap gap-2 ${className}`}>
-      {socialLinks.filter((s) => showMeetup || s.label !== "Meetup").map(({ href, label, Icon }) => (
+      {socialLinks.filter((s) => !s.href.includes("TODO") && (showMeetup || s.label !== "Meetup")).map(({ href, label, Icon }) => (
         <li key={label}>
           <a
             href={href}

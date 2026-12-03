@@ -48,6 +48,11 @@ export function eventTags(e: Pick<Event, "tags">) {
   return parseJson<string[]>(e.tags, []);
 }
 
+/** "CSE Seminar Hall, CSE and ISE Block, SJB Institute of Technology, Bengaluru" — hides TODO placeholders. */
+export function venueLine(e: Pick<Event, "venue" | "venueDetail">) {
+  return [e.venueDetail && !e.venueDetail.startsWith("TODO") ? e.venueDetail : null, e.venue].filter(Boolean).join(", ");
+}
+
 export function publicSeatInfo(e: Parameters<typeof registrationState>[0]) {
   return { capacity: e.capacity, seatsLeft: seatsLeft(e), state: registrationState(e) };
 }

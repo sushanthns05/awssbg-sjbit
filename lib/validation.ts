@@ -124,6 +124,11 @@ export const teamMemberSchema = z.object({
   photo: pathOrUrlOrEmpty,
   linkedin: urlOrEmpty,
   github: urlOrEmpty,
+  email: z
+    .string()
+    .transform((v) => clean(v))
+    .pipe(z.union([z.literal(""), z.string().email().max(254)]))
+    .transform((v) => v || null),
   vacant: z.boolean(),
   order: z.coerce.number().int().min(0).max(999),
 });

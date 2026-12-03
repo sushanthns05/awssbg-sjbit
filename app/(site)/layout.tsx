@@ -1,5 +1,6 @@
 import { Header } from "@/components/site/header";
 import { Footer } from "@/components/site/footer";
+import { CursorEffects } from "@/components/site/cursor-effects";
 import { isMeetupVisible } from "@/lib/repo/events";
 
 /** Refresh at least every minute so registration-dependent UI (e.g. Meetup links) stays current. */
@@ -17,6 +18,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         {children}
       </main>
       <Footer showMeetup={showMeetup} />
+      <CursorEffects />
     </>
   );
 }

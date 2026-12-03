@@ -6,7 +6,7 @@ import { Reveal } from "@/components/motion/reveal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { listPublicEvents } from "@/lib/repo/events";
-import { eventTags, registrationState, seatsLeft } from "@/lib/domain/event";
+import { eventTags, registrationState, seatsLeft, venueLine } from "@/lib/domain/event";
 import { formatDate, formatShortDate, formatTime } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Events", description: "Upcoming and past events from AWS SBG SJBIT." };
@@ -43,7 +43,7 @@ export default async function EventsPage() {
                       <p className="mt-2 text-muted">{e.tagline}</p>
                       <p className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted">
                         <span className="flex items-center gap-1.5"><CalendarDays className="h-4 w-4" /> {formatDate(e.startsAt)}, {formatTime(e.startsAt)} – {formatTime(e.endsAt)} IST</span>
-                        <span className="flex items-center gap-1.5"><MapPin className="h-4 w-4" /> {e.venue}</span>
+                        <span className="flex items-center gap-1.5"><MapPin className="h-4 w-4" /> {venueLine(e)}</span>
                       </p>
                     </div>
                     <div className="flex flex-col items-start gap-2 md:items-end">

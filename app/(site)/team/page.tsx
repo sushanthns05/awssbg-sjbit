@@ -29,7 +29,7 @@ export default async function TeamPage() {
             <p className="label-mono mb-6 !text-accent">Student Leader</p>
             <div className="grid gap-6 sm:grid-cols-[minmax(0,320px)_1fr] sm:items-center">
               {leaders.map((m) => (
-                <MemberCard key={m.id} m={m} size="lg" label={tierLabels.LEADER} />
+                <MemberCard key={m.id} m={m} size="lg" label={m.title} />
               ))}
               <div className="max-w-md">
                 <h2 className="text-3xl font-semibold">Leading AWS SBG at SJBIT</h2>

@@ -56,6 +56,7 @@ export const tierLabels: Record<Tier, string> = {
 
 export type SeedMember = {
   name: string;
+  email?: string;
   team: TeamKey;
   tier: Tier;
   title: string;
@@ -71,7 +72,12 @@ const m = (team: TeamKey, tier: Tier, name: string, vacant = false): SeedMember 
 };
 
 export const members: SeedMember[] = [
-  m("LEADERSHIP", "LEADER", "Kaustubh G"),
+  {
+    ...m("LEADERSHIP", "LEADER", "Kaustubh G"),
+    title: "AWS Student Builder Group Leader",
+    linkedin: "https://www.linkedin.com/in/kaustubh-g-40b441330",
+    email: "Kaustubh9306@gmail.com",
+  },
 
   m("TECHNICAL", "LEAD", "Sagar S"),
   m("TECHNICAL", "MEMBER", "Sushanth N S"),

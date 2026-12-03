@@ -2,13 +2,11 @@
 
 import { useState } from "react";
 import { signIn } from "next-auth/react";
-import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 
 export function LoginForm() {
-  const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   return (
@@ -21,10 +19,9 @@ export function LoginForm() {
         const fd = new FormData(e.currentTarget);
         const res = await signIn("credentials", { email: fd.get("email"), password: fd.get("password"), redirect: false });
         setBusy(false);
-        if (res?.ok) {
-          router.replace("/admin");
-          router.refresh();
-        } else setError("Wrong email or password, or the account is inactive.");
+        // Full navigation so the new session cookie is used for the first admin render.
+        if (res?.ok) window.location.assign("/admin");
+        else setError("Wrong email or password, or the account is inactive.");
       }}
     >
       <Field label="Email" htmlFor="email">
