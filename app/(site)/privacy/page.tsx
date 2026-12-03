@@ -1,0 +1,56 @@
+import type { Metadata } from "next";
+import { PageHero, Section } from "@/components/ui/section";
+import { site } from "@/content/site";
+
+export const metadata: Metadata = { title: "Privacy Policy", description: "How AWS SBG SJBIT collects and uses your data." };
+
+export default function PrivacyPage() {
+  return (
+    <>
+      <PageHero eyebrow="Privacy" title="Privacy Policy" lead="Plain language: what we collect, why, and how to have it deleted." />
+      <Section className="max-w-3xl">
+        <div className="space-y-8 text-[15px] leading-relaxed text-muted [&_h2]:mb-2 [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:text-fg">
+          <div>
+            <h2>Who we are</h2>
+            <p>{site.name} at {site.college}, {site.city} is a student-run community. This policy covers this website and its event registration system.</p>
+          </div>
+          <div>
+            <h2>What we collect</h2>
+            <p>
+              When you register for an event: your name, email, phone/WhatsApp number, USN (SJBIT students only), college, department, year of study,
+              how you heard about us, AWS experience, interests, your Meetup name or email, and any accessibility or dietary needs you choose to share.
+              When you use the contact form: your name, email and message.
+            </p>
+          </div>
+          <div>
+            <h2>Why we collect it</h2>
+            <ul className="list-disc space-y-1 pl-5">
+              <li>To review applications and manage limited seats fairly.</li>
+              <li>To match your application with your Meetup RSVP (required for entry).</li>
+              <li>To email you about your application status, your ticket and event changes.</li>
+              <li>To check you in at the venue and keep the event safe.</li>
+              <li>To understand, in aggregate, who our events reach (for example, by college and year).</li>
+            </ul>
+          </div>
+          <div>
+            <h2>Who can see it</h2>
+            <p>Only the organising team&apos;s admins and check-in volunteers. We never sell your data or share it for advertising. Emails are delivered through a transactional email provider.</p>
+          </div>
+          <div>
+            <h2>How long we keep it</h2>
+            <p>Registration data is kept for up to 12 months after the event for attendance records, then deleted. TODO: confirm the retention period with the faculty coordinator.</p>
+          </div>
+          <div>
+            <h2>Your rights</h2>
+            <p>You can ask us to show, correct or delete your data at any time using the contact form. Admins can permanently delete a person&apos;s registration from the dashboard.</p>
+          </div>
+          <div>
+            <h2>Cookies</h2>
+            <p>The public site uses no tracking cookies. A single sign-in cookie is used for the admin dashboard, and your theme choice is stored in your browser.</p>
+          </div>
+          <p className="text-xs">Last updated: December 2026.</p>
+        </div>
+      </Section>
+    </>
+  );
+}
