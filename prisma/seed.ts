@@ -18,6 +18,12 @@ try {
 async function main() {
   const { store } = await import("../lib/data");
   const db = store();
+  if (db.name === "sqlite" && !process.env.DATABASE_URL) {
+    throw new Error(
+      "No database configured. On Render, add FIREBASE_SERVICE_ACCOUNT (the Firebase service-account JSON) " +
+        "and DATA_BACKEND=firestore under Environment. Locally, copy .env.example to .env.",
+    );
+  }
   console.log(`Seeding the ${db.name} store…`);
 
   if (!(await db.getEventBySlug(launchEvent.slug))) {
