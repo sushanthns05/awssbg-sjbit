@@ -4,7 +4,7 @@ Website and event-registration system for the AWS Student Builder Group at SJB I
 
 - **Public site:** Home, About, Projects, Events (+ event detail, registration, status), Team, Contact, Privacy
 - **Registration:** two mandatory steps (apply here → RSVP on Meetup), admin-controlled seats, waitlist, QR tickets, `.ics` calendar
-- **Admin (`/admin`):** dashboard with charts, applications table with bulk actions, seat limits, Meetup CSV import, CSV exports, QR check-in, contact inbox, team/projects/events editing, audit log, admin accounts
+- **Admin (`<backend>/admin`):** dashboard with charts, applications table with bulk actions, seat limits, Meetup CSV import, CSV exports, QR check-in, contact inbox, team/projects/events editing, audit log, admin accounts
 
 > AWS Student Builder Groups are student-run communities; AWS and the AWS logo are trademarks of Amazon.com, Inc. This site does not claim AWS endorsement.
 
@@ -32,7 +32,9 @@ Without `RESEND_API_KEY`, emails are printed to the terminal instead of being se
 | --- | --- |
 | `DATABASE_URL` | `file:./dev.db?connection_limit=1` locally; Supabase pooled URL in production |
 | `DIRECT_URL` | Production only: Supabase direct URL (used for migrations) |
-| `NEXT_PUBLIC_SITE_URL` | Public base URL, used in emails, QR links, SEO |
+| `NEXT_PUBLIC_SITE_URL` | Public site URL (the Firebase frontend in production), used in emails and SEO |
+| `NEXT_PUBLIC_API_BASE` | Backend URL when the frontend is hosted separately (Render URL in production; empty locally) |
+| `ALLOWED_ORIGINS` | Extra browser origins allowed to call the API (the Firebase domains) |
 | `NEXTAUTH_SECRET`, `NEXTAUTH_URL` | Admin session signing and base URL |
 | `ADMIN_EMAILS` | Comma-separated **superadmin** emails. Every other active admin account is a **volunteer** |
 | `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` | First admin account, created by the seed if missing |
@@ -102,38 +104,67 @@ The logic sits behind a `MeetupVerifier` interface ([`lib/meetup/verifier.ts`](l
 
 `GET /api/cron` with `Authorization: Bearer $CRON_SECRET` sends reminders and releases expired approvals. [`.github/workflows/cron.yml`](.github/workflows/cron.yml) calls it hourly. Superadmins can also run it from the dashboard (*Maintenance*).
 
-## Deploying (Render + Supabase, with the Firebase URL redirecting)
+## Deploying
 
-The app needs a Node server and a database, so it runs on **Render**. **awssbg-sjbit.web.app** (Firebase Hosting, free plan) redirects to it.
-
-### 1. Supabase (database)
-
-1. Create a free project at [supabase.com](https://supabase.com) (region: Mumbai `ap-south-1` if offered).
-2. **Project Settings → Database → Connection string**:
-   - *Transaction pooler* (port **6543**) → `DATABASE_URL`, adding `?pgbouncer=true&connection_limit=5`
-   - *Session pooler / direct* (port **5432**) → `DIRECT_URL`
-
-### 2. Render (app)
-
-1. Push this repo to GitHub (done: `sushanthns05/awssbg-sjbit`).
-2. Render → **New → Blueprint** → select the repo. [`render.yaml`](render.yaml) creates the `awssbg-sjbit` web service.
-3. Fill the prompted variables: `DATABASE_URL`, `DIRECT_URL`, `ADMIN_EMAILS`, `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, plus optional `RESEND_API_KEY` / `EMAIL_FROM`.
-4. Each deploy runs `npm run build:render`: generates the Postgres client, applies migrations from `prisma/postgres/migrations`, runs the (idempotent) seed, then builds.
-5. If Render gives you a URL other than `https://awssbg-sjbit.onrender.com`, update `NEXT_PUBLIC_SITE_URL` / `NEXTAUTH_URL` on Render and the URLs in `firebase.json` + `firebase-redirect/index.html`.
-
-The free plan sleeps after ~15 minutes idle, so the first visit afterwards takes about a minute. Use a paid instance around registration day.
-
-### 3. Firebase (awssbg-sjbit.web.app → Render)
-
-```bash
-firebase deploy --only hosting:awssbg-sjbit --project surya-4f39a
+```
+Browser ──► awssbg-sjbit.web.app   (Firebase Hosting: static public site)
+              │  fetch / POST (CORS)
+              ▼
+            awssbg-sjbit.onrender.com   (Render: API + /admin dashboard)
+              │
+              ▼
+            Supabase Postgres   (database)
 ```
 
-[`firebase.json`](firebase.json) redirects every path on the Firebase site to the same path on Render. No Blaze plan needed.
+- **Frontend:** the public pages, built as static files by `npm run build:frontend` and served by Firebase Hosting (free Spark plan).
+- **Backend:** the same Next.js app on Render. It serves every `/api/*` route and the **admin dashboard at `https://<render-url>/admin`**.
+- Seats, registration open/closed and Meetup-link visibility are fetched live from the backend in the browser. Event, team and project *text* is baked into the frontend at build time, so re-run `npm run deploy:frontend` after editing those in admin.
 
-### 4. Cron
+### Step 1: Supabase (database)
 
-GitHub repo → Settings → Secrets → Actions: add `SITE_URL` (the Render URL) and `CRON_SECRET` (copy from Render).
+1. Go to [supabase.com](https://supabase.com) → **Start your project** → sign in with GitHub.
+2. **New project** → Organization: yours → Name: `awssbg-sjbit` → set a strong **Database password** (save it in a password manager) → Region: **South Asia (Mumbai)** → **Create new project**. Wait about 2 minutes.
+3. Click **Connect** (top bar) → **ORMs** tab → **Prisma**. You'll see two URLs:
+   - `DATABASE_URL`: *Transaction pooler*, port **6543**. Append `&connection_limit=5` if it isn't there (it should already contain `?pgbouncer=true`).
+   - `DIRECT_URL`: *Session pooler*, port **5432**.
+   Replace `[YOUR-PASSWORD]` in both with your database password. Keep these private: they go into Render only, never into the repo or chat.
+4. Nothing else to do in Supabase: Render creates the tables on its first deploy.
+
+### Step 2: Render (backend + admin)
+
+1. Go to [render.com](https://render.com) → sign up with GitHub → allow access to `sushanthns05/awssbg-sjbit`.
+2. **New → Blueprint** → choose the `awssbg-sjbit` repo → Render reads [`render.yaml`](render.yaml) and proposes a web service named `awssbg-sjbit`.
+3. Fill in the values it asks for:
+   | Key | Value |
+   | --- | --- |
+   | `DATABASE_URL` | Supabase transaction-pooler URL (port 6543) |
+   | `DIRECT_URL` | Supabase session-pooler URL (port 5432) |
+   | `ADMIN_EMAILS` | Superadmin emails, comma-separated |
+   | `SEED_ADMIN_EMAIL` | The first admin's email (should also be in `ADMIN_EMAILS`) |
+   | `SEED_ADMIN_PASSWORD` | A strong password for that admin (12+ characters) |
+   | `RESEND_API_KEY`, `EMAIL_FROM` | Optional, for real emails ([resend.com](https://resend.com), verify a domain). Leave empty to skip |
+   `NEXTAUTH_SECRET` and `CRON_SECRET` are generated automatically.
+4. **Apply**. The first build takes 5–10 minutes: it installs, creates the tables (`prisma migrate deploy`), seeds the Launch Event, team, projects and your admin, then builds.
+5. When it's live, open `https://awssbg-sjbit.onrender.com/api/public/live`. You should see JSON with `"aws-launch-event"`. Then sign in at `https://awssbg-sjbit.onrender.com/admin`.
+6. **If Render gave a different URL** (e.g. `awssbg-sjbit-abcd.onrender.com`): in the service's **Environment** tab, set `NEXT_PUBLIC_API_BASE` and `NEXTAUTH_URL` to it and redeploy. Then rebuild the frontend with `FRONTEND_API_BASE=<that URL> npm run deploy:frontend`.
+
+Free-plan note: the service sleeps after ~15 minutes idle and takes 30–60 s to wake. The registration form says so while it waits. For registration week, consider the Starter plan (always on).
+
+### Step 3: Firebase (frontend)
+
+```bash
+npm run deploy:frontend
+```
+
+This builds `firebase-public/` (content pulled from the backend) and deploys it to the `awssbg-sjbit` site in project `surya-4f39a`. Re-run it whenever you change event, team or project text in admin, or change code.
+
+### Step 4: Scheduled reminders (GitHub Actions)
+
+GitHub repo → **Settings → Secrets and variables → Actions → New repository secret**:
+- `SITE_URL` = your Render URL (e.g. `https://awssbg-sjbit.onrender.com`)
+- `CRON_SECRET` = copy from Render → Environment
+
+[`.github/workflows/cron.yml`](.github/workflows/cron.yml) then calls `/api/cron` hourly: it sends Meetup reminders and releases approvals whose Meetup deadline passed.
 
 ### Schema changes (Postgres)
 
@@ -170,13 +201,16 @@ lib/meetup/        CSV parsing/matching + MeetupVerifier
 lib/email/         Resend sender + templates
 prisma/            schema (SQLite), migrations, seed; prisma/postgres/ for production
 tests/             Vitest suites
+scripts/           build-frontend (static Firebase build), create-admin, postgres-schema
+firebase.json      Firebase Hosting config for the static frontend
+render.yaml        Render blueprint for the backend
 ```
 
 ## TODO before launch
 
 - [ ] Real photos for team members (`public/team/`) and LinkedIn/GitHub links (Admin → Team)
 - [ ] Co-Leads for each team, if any (none were listed in the roster)
-- [ ] GitHub org and WhatsApp group links in `content/site.ts` (hidden until set)
+- [ ] GitHub org link in `content/site.ts` (hidden until set)
 - [ ] Group contact email in `content/site.ts` (`contactEmail`)
 - [ ] Launch Event agenda and speakers (Admin → Events & seats); the agenda stays hidden until added
 - [ ] Add the group's real projects (Admin → Projects); only this website is listed so far

@@ -19,7 +19,8 @@ import {
 import { Field } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import { TwoStepRule } from "@/components/events/two-steps";
-import { cn } from "@/lib/utils";
+import { apiUrl, cn } from "@/lib/utils";
+import { postJson } from "@/lib/fetch-json";
 
 type Result = { status: string; applicationCode: string; statusUrl: string | null };
 
@@ -27,6 +28,7 @@ export function RegistrationForm({ slug, meetupUrl, waitlist }: { slug: string; 
   const [result, setResult] = useState<Result | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [slow, setSlow] = useState(false);
   const { register, handleSubmit, watch, formState, setError, setFocus } = useForm<RegistrationInput, unknown, RegistrationData>({
     resolver: zodResolver(registrationSchema),
     defaultValues: { isSjbit: true, interests: [], consent: false as unknown as true },
@@ -38,19 +40,15 @@ export function RegistrationForm({ slug, meetupUrl, waitlist }: { slug: string; 
   const onSubmit = handleSubmit(
     async (values) => {
       setServerError(null);
-      const res = await fetch(`/api/events/${slug}/register`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(values),
-      });
-      const body = await res.json().catch(() => ({}));
+      const res = await postJson(apiUrl(`/api/events/${slug}/register`), values, setSlow);
+      const body = res.body as { fields?: Record<string, string[]>; error?: string };
       if (res.ok) {
-        setResult(body as Result);
+        setResult(res.body as unknown as Result);
         window.scrollTo({ top: 0, behavior: "smooth" });
         return;
       }
       if (body.fields) {
-        for (const [k, msgs] of Object.entries(body.fields as Record<string, string[]>)) {
+        for (const [k, msgs] of Object.entries(body.fields)) {
           setError(k as keyof RegistrationInput, { message: msgs[0] });
         }
       }
@@ -255,6 +253,11 @@ export function RegistrationForm({ slug, meetupUrl, waitlist }: { slug: string; 
         </p>
       )}
 
+      {slow && (
+        <p role="status" className="text-sm text-muted">
+          Waking up the server — this can take up to a minute after a quiet period. Please keep this page open.
+        </p>
+      )}
       <Button type="submit" size="lg" disabled={formState.isSubmitting} className="w-full sm:w-auto">
         {formState.isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
         {waitlist ? "Join the waitlist" : "Submit application (Step 1 of 2)"}

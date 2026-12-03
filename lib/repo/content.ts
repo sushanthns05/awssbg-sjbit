@@ -4,9 +4,6 @@ import { prisma } from "@/lib/db";
 export function listTeamMembers() {
   return prisma.teamMember.findMany({ orderBy: [{ team: "asc" }, { order: "asc" }, { name: "asc" }] });
 }
-export function countActiveMembers() {
-  return prisma.teamMember.count({ where: { vacant: false } });
-}
 export function getTeamMember(id: string) {
   return prisma.teamMember.findUnique({ where: { id } });
 }
@@ -22,12 +19,6 @@ export function deleteTeamMember(id: string) {
 
 export function listProjects() {
   return prisma.project.findMany({ orderBy: [{ order: "asc" }, { createdAt: "asc" }] });
-}
-export function listFeaturedProjects(take = 3) {
-  return prisma.project.findMany({ where: { featured: true }, orderBy: [{ order: "asc" }, { createdAt: "asc" }], take });
-}
-export function countRealProjects() {
-  return prisma.project.count({ where: { placeholder: false } });
 }
 export function getProject(id: string) {
   return prisma.project.findUnique({ where: { id } });

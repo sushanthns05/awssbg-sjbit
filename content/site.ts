@@ -25,7 +25,8 @@ export const site = {
     linkedin: "https://www.linkedin.com/company/aws-student-builder-community/",
     meetup: "https://www.meetup.com/aws-sbg-at-sjb-institute-of-technology/",
     github: "https://github.com/TODO-org", // TODO
-    whatsapp: "https://chat.whatsapp.com/TODO-invite", // TODO
+    whatsapp: "https://chat.whatsapp.com/KWkHcaZJWEB4N4SFykX8J8",
+    discord: "https://discord.gg/HJs6j6RK9",
   },
   credit: "Tech Team, AWS SBG SJBIT",
   trademarkNote:

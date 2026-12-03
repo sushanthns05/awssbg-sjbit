@@ -1,4 +1,4 @@
-# Render Blueprint: https://render.com/docs/blueprint-spec
+# Render Blueprint (backend: API + admin dashboard): https://render.com/docs/blueprint-spec
 # Dashboard → New → Blueprint → pick this repo. Fill the variables marked `sync: false` when prompted.
 services:
   - type: web
@@ -20,8 +20,16 @@ services:
       # Session/direct connection (port 5432), used for migrations.
       - key: DIRECT_URL
         sync: false
+      # Public site (static frontend on Firebase). Used for links in emails and SEO.
       - key: NEXT_PUBLIC_SITE_URL
+        value: https://awssbg-sjbit.web.app
+      # This backend's own public URL (QR images and calendar links in emails). Change if Render gives you another URL.
+      - key: NEXT_PUBLIC_API_BASE
         value: https://awssbg-sjbit.onrender.com
+      # Browser origins allowed to call the API.
+      - key: ALLOWED_ORIGINS
+        value: https://awssbg-sjbit.web.app,https://awssbg-sjbit.firebaseapp.com
+      # Admin dashboard lives here: <this URL>/admin
       - key: NEXTAUTH_URL
         value: https://awssbg-sjbit.onrender.com
       - key: NEXTAUTH_SECRET

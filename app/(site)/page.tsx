@@ -12,9 +12,10 @@ import { Counter } from "@/components/motion/counter";
 import { Magnetic } from "@/components/motion/magnetic";
 import { focusAreas, hero, pillars } from "@/content/home";
 import { site } from "@/content/site";
-import { getFeaturedEvent, countPublishedEvents, isMeetupVisible } from "@/lib/repo/events";
-import { countActiveMembers, listFeaturedProjects, countRealProjects, listTeamMembers } from "@/lib/repo/content";
-import { registrationState, seatsLeft, venueLine } from "@/lib/domain/event";
+import { featuredEvent, getPublicSnapshot } from "@/lib/public-data";
+import { venueLine } from "@/lib/domain/event";
+import { MeetupOnly } from "@/components/site/live-data";
+import { RegisterButton, SeatsLeftText } from "@/components/events/live-bits";
 import { formatDate, formatTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -23,20 +24,17 @@ export const revalidate = 60;
 const pillarIcons = { Hammer, Globe2, Github: GitBranch, BadgeCheck, Zap } as const;
 
 export default async function HomePage() {
-  const [event, members, eventsCount, projects, projectCount, team, showMeetup] = await Promise.all([
-    getFeaturedEvent(),
-    countActiveMembers(),
-    countPublishedEvents(),
-    listFeaturedProjects(3),
-    countRealProjects(),
-    listTeamMembers(),
-    isMeetupVisible(),
-  ]);
+  const snapshot = await getPublicSnapshot();
+  const event = featuredEvent(snapshot);
+  const team = snapshot.team;
+  const members = team.filter((m) => !m.vacant).length;
+  const eventsCount = snapshot.events.length;
+  const projects = snapshot.projects.filter((p) => p.featured).slice(0, 3);
+  const projectCount = snapshot.projects.filter((p) => !p.placeholder).length;
   const teamCounts = team.reduce<Record<string, number>>((acc, m) => {
     if (!m.vacant) acc[m.team] = (acc[m.team] ?? 0) + 1;
     return acc;
   }, {});
-  const state = event ? registrationState(event) : null;
 
   return (
     <>
@@ -166,18 +164,14 @@ export default async function HomePage() {
                     <li className="flex items-center gap-2"><Clock className="h-4 w-4 text-brand" />{formatTime(event.startsAt)} – {formatTime(event.endsAt)} IST</li>
                     <li className="flex items-center gap-2"><MapPin className="h-4 w-4 shrink-0 text-brand" />{venueLine(event)}</li>
                     {event.hasRegistration && (
-                      <li className="flex items-center gap-2"><Users className="h-4 w-4 text-brand" />{seatsLeft(event)} of {event.capacity} seats left</li>
+                      <li className="flex items-center gap-2"><Users className="h-4 w-4 text-brand" /><SeatsLeftText slug={event.slug} withTotal /></li>
                     )}
                   </ul>
                 </div>
                 <div className="space-y-4 lg:justify-self-end">
                   <Countdown target={event.startsAt.toISOString()} endsAt={event.endsAt.toISOString()} compact />
                   <div className="flex flex-wrap gap-3">
-                    {state?.open && (
-                      <Button asChild size="lg">
-                        <Link href={`/events/${event.slug}/register`}>{state.mode === "waitlist" ? "Join the waitlist" : "Register now"} <ArrowUpRight className="h-4 w-4" /></Link>
-                      </Button>
-                    )}
+                    <RegisterButton slug={event.slug} size="lg" labels={{ register: "Register now", waitlist: "Join the waitlist" }} />
                     <Button asChild size="lg" variant="secondary" className="border-white/20 bg-white/5 text-white hover:bg-white/10">
                       <Link href={`/events/${event.slug}`}>Event details</Link>
                     </Button>
@@ -216,23 +210,27 @@ export default async function HomePage() {
           <p className="label-mono relative !text-accent">Become a builder</p>
           <h2 className="relative mx-auto mt-4 max-w-3xl text-4xl font-semibold sm:text-6xl">Your first deploy is closer than you think.</h2>
           <p className="relative mx-auto mt-5 max-w-xl text-lg text-muted">
-            {showMeetup
-              ? `Join our Meetup group to hear about every workshop, hackathon and build night at ${site.collegeShort}.`
-              : `Workshops, hackathons and build nights at ${site.collegeShort}. Registration opens before each event.`}
+            <MeetupOnly fallback={`Workshops, hackathons and build nights at ${site.collegeShort}. Registration opens before each event.`}>
+              {`Join our Meetup group to hear about every workshop, hackathon and build night at ${site.collegeShort}.`}
+            </MeetupOnly>
           </p>
           <div className="relative mt-9 flex justify-center">
             <Magnetic>
-              <Button asChild size="lg">
-                {showMeetup ? (
+              <MeetupOnly
+                fallback={
+                  <Button asChild size="lg">
+                    <Link href="/events">
+                      See upcoming events <ArrowRight className="h-4 w-4" />
+                    </Link>
+                  </Button>
+                }
+              >
+                <Button asChild size="lg">
                   <a href={site.meetupUrl} target="_blank" rel="noopener noreferrer">
                     Join on Meetup <ArrowUpRight className="h-4 w-4" />
                   </a>
-                ) : (
-                  <Link href="/events">
-                    See upcoming events <ArrowRight className="h-4 w-4" />
-                  </Link>
-                )}
-              </Button>
+                </Button>
+              </MeetupOnly>
             </Magnetic>
           </div>
         </Reveal>

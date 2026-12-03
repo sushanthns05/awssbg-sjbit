@@ -4,24 +4,29 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, CalendarDays, MapPin } from "lucide-react";
 import { Section } from "@/components/ui/section";
 import { LiveSeats } from "@/components/events/live-seats";
-import { getEventBySlug } from "@/lib/repo/events";
-import { publicSeatInfo, venueLine } from "@/lib/domain/event";
+import { getPublicSnapshot } from "@/lib/public-data";
+import { venueLine } from "@/lib/domain/event";
+import { RegisterSection } from "./register-section";
 import { formatDate, formatTime } from "@/lib/format";
 import { site } from "@/content/site";
-import { RegistrationForm } from "./registration-form";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 type Props = { params: Promise<{ slug: string }> };
 
+const findEvent = async (slug: string) => (await getPublicSnapshot()).events.find((e) => e.slug === slug && e.hasRegistration) ?? null;
+
+export async function generateStaticParams() {
+  return (await getPublicSnapshot()).events.filter((e) => e.hasRegistration).map((e) => ({ slug: e.slug }));
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const e = await getEventBySlug((await params).slug);
+  const e = await findEvent((await params).slug);
   return { title: e ? `Register: ${e.title}` : "Register", robots: { index: false } };
 }
 
 export default async function RegisterPage({ params }: Props) {
-  const event = await getEventBySlug((await params).slug);
-  if (!event || !event.published || !event.hasRegistration) notFound();
-  const seat = publicSeatInfo(event);
+  const event = await findEvent((await params).slug);
+  if (!event) notFound();
 
   return (
     <Section className="pt-28 sm:pt-36">
@@ -33,23 +38,12 @@ export default async function RegisterPage({ params }: Props) {
           <h1 className="text-4xl font-semibold sm:text-5xl">Register for {event.title}</h1>
           <p className="mt-3 text-lg text-muted">Takes about 3 minutes. Fields marked <span className="text-accent">*</span> are required.</p>
           <div className="mt-10">
-            {seat.state.open ? (
-              <RegistrationForm slug={event.slug} meetupUrl={event.meetupUrl ?? site.meetupUrl} waitlist={seat.state.mode === "waitlist"} />
-            ) : (
-              <div className="glass p-10 text-center">
-                <h2 className="text-2xl font-semibold">
-                  {{ disabled: "This event has no registration", closed: "Registrations are closed", not_yet: "Registrations haven't opened yet", ended: "This event has ended", full: "All seats are taken" }[seat.state.reason]}
-                </h2>
-                <p className="mt-3 text-muted">
-                  Already applied? <Link href={`/events/${event.slug}/status`} className="font-medium text-accent hover:underline">Check your status</Link>.
-                </p>
-              </div>
-            )}
+            <RegisterSection slug={event.slug} meetupUrl={event.meetupUrl ?? site.meetupUrl} />
           </div>
         </div>
         <aside className="h-fit space-y-5 lg:sticky lg:top-28">
           <div className="glass space-y-5 p-6">
-            <LiveSeats slug={event.slug} initial={seat} />
+            <LiveSeats slug={event.slug} />
             <ul className="space-y-2 border-t border-line/70 pt-4 text-sm text-muted">
               <li className="flex items-center gap-2"><CalendarDays className="h-4 w-4 text-accent" /> {formatDate(event.startsAt)}, {formatTime(event.startsAt)} – {formatTime(event.endsAt)} IST</li>
               <li className="flex items-center gap-2"><MapPin className="h-4 w-4 shrink-0 text-accent" /> {venueLine(event)}</li>

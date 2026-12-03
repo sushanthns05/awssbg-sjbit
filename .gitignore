@@ -10,3 +10,6 @@ prisma/*.db-journal
 prisma/test.db*
 .vercel
 coverage
+firebase-public
+.firebase
+.frontend-build

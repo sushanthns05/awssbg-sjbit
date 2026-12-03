@@ -1,4 +1,6 @@
 const isDev = process.env.NODE_ENV !== "production";
+/** Static export of the public site for Firebase Hosting (see scripts/build-frontend.mjs). */
+const isStaticExport = process.env.NEXT_PUBLIC_STATIC_EXPORT === "1";
 
 const csp = [
   "default-src 'self'",
@@ -15,24 +17,33 @@ const csp = [
 ].join("; ");
 
 /** @type {import('next').NextConfig} */
-const nextConfig = {
-  poweredByHeader: false,
-  reactStrictMode: true,
-  async headers() {
-    return [
-      {
-        source: "/(.*)",
-        headers: [
-          { key: "Content-Security-Policy", value: csp },
-          { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "X-Frame-Options", value: "DENY" },
-          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(), interest-cohort=()" },
-          { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
-        ],
+const nextConfig = isStaticExport
+  ? {
+      // Firebase serves security headers itself (firebase.json).
+      output: "export",
+      outputFileTracingRoot: process.cwd(),
+      trailingSlash: true,
+      images: { unoptimized: true },
+      reactStrictMode: true,
+    }
+  : {
+      poweredByHeader: false,
+      reactStrictMode: true,
+      async headers() {
+        return [
+          {
+            source: "/(.*)",
+            headers: [
+              { key: "Content-Security-Policy", value: csp },
+              { key: "X-Content-Type-Options", value: "nosniff" },
+              { key: "X-Frame-Options", value: "DENY" },
+              { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+              { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(), interest-cohort=()" },
+              { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
+            ],
+          },
+        ];
       },
-    ];
-  },
-};
+    };
 
 export default nextConfig;

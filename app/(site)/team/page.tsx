@@ -4,7 +4,7 @@ import { PageHero, Section } from "@/components/ui/section";
 import { Reveal, Stagger, StaggerItem } from "@/components/motion/reveal";
 import { MemberCard } from "@/components/site/member-card";
 import { teams, tierLabels, type Tier } from "@/content/team";
-import { listTeamMembers } from "@/lib/repo/content";
+import { getPublicSnapshot } from "@/lib/public-data";
 
 export const metadata: Metadata = { title: "Team", description: "Meet the students who run AWS SBG SJBIT." };
 export const revalidate = 60;
@@ -12,7 +12,7 @@ export const revalidate = 60;
 const TIER_ORDER: Tier[] = ["LEAD", "CO_LEAD", "MEMBER"];
 
 export default async function TeamPage() {
-  const all = await listTeamMembers();
+  const all = (await getPublicSnapshot()).team;
   const leaders = all.filter((m) => m.tier === "LEADER");
 
   return (

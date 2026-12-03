@@ -19,7 +19,9 @@
     "postinstall": "prisma generate",
     "db:pg:schema": "node scripts/postgres-schema.mjs",
     "db:pg:deploy": "prisma migrate deploy --schema prisma/postgres/schema.prisma",
-    "build:render": "prisma generate --schema prisma/postgres/schema.prisma && prisma migrate deploy --schema prisma/postgres/schema.prisma && tsx prisma/seed.ts && next build"
+    "build:render": "prisma generate --schema prisma/postgres/schema.prisma && prisma migrate deploy --schema prisma/postgres/schema.prisma && tsx prisma/seed.ts && next build",
+    "build:frontend": "node scripts/build-frontend.mjs",
+    "deploy:frontend": "node scripts/build-frontend.mjs && firebase deploy --only hosting:awssbg-sjbit --project surya-4f39a"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

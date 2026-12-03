@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { PageHero, Section } from "@/components/ui/section";
-import { listProjects } from "@/lib/repo/content";
+import { getPublicSnapshot } from "@/lib/public-data";
 import { ProjectGrid } from "./project-grid";
 
 export const metadata: Metadata = { title: "Projects", description: "Open-source projects built by members of AWS SBG SJBIT." };
 export const revalidate = 60;
 
 export default async function ProjectsPage() {
-  const projects = await listProjects();
+  const { projects } = await getPublicSnapshot();
   return (
     <>
       <PageHero

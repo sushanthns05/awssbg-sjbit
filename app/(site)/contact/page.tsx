@@ -4,15 +4,11 @@ import { PageHero, Section } from "@/components/ui/section";
 import { Reveal } from "@/components/motion/reveal";
 import { SocialLinks } from "@/components/site/footer";
 import { site } from "@/content/site";
-import { isMeetupVisible } from "@/lib/repo/events";
 import { ContactForm } from "./contact-form";
 
 export const metadata: Metadata = { title: "Contact", description: "Get in touch with AWS SBG SJBIT." };
 
-export const revalidate = 60;
-
-export default async function ContactPage() {
-  const showMeetup = await isMeetupVisible();
+export default function ContactPage() {
   const email = site.contactEmail.startsWith("TODO") ? null : site.contactEmail;
   return (
     <>
@@ -45,7 +41,7 @@ export default async function ContactPage() {
             </div>
             <div>
               <p className="label-mono mb-3">Follow along</p>
-              <SocialLinks showMeetup={showMeetup} />
+              <SocialLinks />
             </div>
           </Reveal>
         </div>

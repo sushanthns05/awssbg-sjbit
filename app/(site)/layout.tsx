@@ -1,15 +1,21 @@
 import { Header } from "@/components/site/header";
 import { Footer } from "@/components/site/footer";
 import { CursorEffects } from "@/components/site/cursor-effects";
-import { isMeetupVisible } from "@/lib/repo/events";
+import { LiveProvider, type LiveData } from "@/components/site/live-data";
+import { getPublicSnapshot } from "@/lib/public-data";
+import { publicSeatInfo } from "@/lib/domain/event";
 
-/** Refresh at least every minute so registration-dependent UI (e.g. Meetup links) stays current. */
+/** On the full server, refresh at least every minute. (Ignored in the static Firebase build.) */
 export const revalidate = 60;
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
-  const showMeetup = await isMeetupVisible();
+  const snapshot = await getPublicSnapshot();
+  const initial: LiveData = {
+    showMeetup: snapshot.showMeetup,
+    events: Object.fromEntries(snapshot.events.filter((e) => e.hasRegistration).map((e) => [e.slug, publicSeatInfo(e)])),
+  };
   return (
-    <>
+    <LiveProvider initial={initial}>
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-full focus:bg-brand focus:px-4 focus:py-2 focus:text-ink">
         Skip to content
       </a>
@@ -17,8 +23,8 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       <main id="main" className="relative">
         {children}
       </main>
-      <Footer showMeetup={showMeetup} />
+      <Footer />
       <CursorEffects />
-    </>
+    </LiveProvider>
   );
 }

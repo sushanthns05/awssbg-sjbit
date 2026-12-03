@@ -319,7 +319,8 @@ describe("scheduled jobs", () => {
 
 describe("Meetup visibility", () => {
   it("is visible only while an event's registration window is open", async () => {
-    const { isMeetupVisible } = await import("@/lib/repo/events");
+    const { snapshotFromDb } = await import("@/lib/public-data");
+    const isMeetupVisible = async () => (await snapshotFromDb()).showMeetup;
     await resetEvent();
     expect(await isMeetupVisible()).toBe(true);
     await prisma.event.update({ where: { slug: SLUG }, data: { registrationClosesAt: new Date(Date.now() - 1000) } });

@@ -5,15 +5,16 @@ import { PageHero, Section, SectionHeading } from "@/components/ui/section";
 import { Reveal } from "@/components/motion/reveal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { listPublicEvents } from "@/lib/repo/events";
-import { eventTags, registrationState, seatsLeft, venueLine } from "@/lib/domain/event";
+import { getPublicSnapshot, splitEvents } from "@/lib/public-data";
+import { eventTags, venueLine } from "@/lib/domain/event";
+import { RegisterButton, SeatsLeftText } from "@/components/events/live-bits";
 import { formatDate, formatShortDate, formatTime } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Events", description: "Upcoming and past events from AWS SBG SJBIT." };
 export const revalidate = 30;
 
 export default async function EventsPage() {
-  const { upcoming, past } = await listPublicEvents();
+  const { upcoming, past } = splitEvents(await getPublicSnapshot());
   return (
     <>
       <PageHero eyebrow="Events" title={<>Show up. <span className="text-gradient">Build something.</span></>} lead="Workshops, hackathons, talks and build nights. Seats are limited, so register early." />
@@ -24,7 +25,6 @@ export default async function EventsPage() {
         ) : (
           <div className="space-y-5">
             {upcoming.map((e, i) => {
-              const st = registrationState(e);
               return (
                 <Reveal key={e.id} delay={i * 0.05}>
                   <article className="glass glow-hover grid gap-6 p-6 sm:p-8 md:grid-cols-[140px_1fr_auto] md:items-center">
@@ -47,12 +47,15 @@ export default async function EventsPage() {
                       </p>
                     </div>
                     <div className="flex flex-col items-start gap-2 md:items-end">
-                      {e.hasRegistration && <p className="text-sm text-muted"><strong className="text-fg">{seatsLeft(e)}</strong> seats left</p>}
-                      <Button asChild>
-                        <Link href={st.open ? `/events/${e.slug}/register` : `/events/${e.slug}`}>
-                          {st.open ? (st.mode === "waitlist" ? "Join waitlist" : "Register") : "Details"} <ArrowUpRight className="h-4 w-4" />
-                        </Link>
-                      </Button>
+                      {e.hasRegistration && <p className="text-sm text-muted"><SeatsLeftText slug={e.slug} /></p>}
+                      <RegisterButton
+                        slug={e.slug}
+                        closed={
+                          <Button asChild variant="secondary">
+                            <Link href={`/events/${e.slug}`}>Details <ArrowUpRight className="h-4 w-4" /></Link>
+                          </Button>
+                        }
+                      />
                     </div>
                   </article>
                 </Reveal>

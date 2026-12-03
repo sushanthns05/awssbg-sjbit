@@ -1,29 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import type { RegistrationState } from "@/lib/domain/event";
+import { useSeat } from "@/components/site/live-data";
 
-type Info = { capacity: number; seatsLeft: number; state: RegistrationState };
-
-/** Seats-left meter that refreshes every 20 s (and when the tab regains focus). */
-export function LiveSeats({ slug, initial }: { slug: string; initial: Info }) {
-  const [info, setInfo] = useState(initial);
-  useEffect(() => {
-    let alive = true;
-    const load = () =>
-      fetch(`/api/events/${slug}/seats`, { cache: "no-store" })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d: Info | null) => alive && d && setInfo(d))
-        .catch(() => undefined);
-    const id = setInterval(load, 20_000);
-    window.addEventListener("focus", load);
-    return () => {
-      alive = false;
-      clearInterval(id);
-      window.removeEventListener("focus", load);
-    };
-  }, [slug]);
-
+/** Seats-left meter, kept live by <LiveProvider>. */
+export function LiveSeats({ slug }: { slug: string }) {
+  const info = useSeat(slug);
+  if (!info) return null;
   const pct = info.capacity ? Math.round(((info.capacity - info.seatsLeft) / info.capacity) * 100) : 100;
   const low = info.seatsLeft > 0 && info.seatsLeft <= Math.max(5, info.capacity * 0.1);
   return (

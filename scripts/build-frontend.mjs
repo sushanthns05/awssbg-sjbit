@@ -1,0 +1,61 @@
+/**
+ * Builds the public site as static files for Firebase Hosting (awssbg-sjbit.web.app).
+ *
+ *   FRONTEND_API_BASE=https://<your-render-service>.onrender.com node scripts/build-frontend.mjs
+ *
+ * The admin dashboard and all /api routes are left out: they run on the Render backend. Content
+ * (events, team, projects) is fetched from the backend at build time (falls back to /content);
+ * seats, registration state and Meetup visibility stay live in the browser.
+ * Output: ./firebase-public (deploy with `firebase deploy --only hosting`).
+ */
+import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, symlinkSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import path from "node:path";
+
+const ROOT = process.cwd();
+const API_BASE = (process.env.FRONTEND_API_BASE ?? "https://awssbg-sjbit.onrender.com").replace(/\/$/, "");
+const SITE_URL = (process.env.FRONTEND_SITE_URL ?? "https://awssbg-sjbit.web.app").replace(/\/$/, "");
+// Same drive as the project (Windows junctions across drives confuse the bundler); git-ignored.
+const WORK = path.join(ROOT, ".frontend-build");
+const OUT = path.join(ROOT, "firebase-public");
+
+// Server-only parts that must not be in the static build.
+const EXCLUDE = new Set([
+  "node_modules", ".next", ".git", ".frontend-build", ".firebase", "firebase-public", "out", "tests", "coverage",
+  "app/admin", "app/api", "middleware.ts", "components/admin",
+].map((p) => path.normalize(p)));
+const isExcluded = (rel) => {
+  if (!rel) return false;
+  const n = path.normalize(rel);
+  if (EXCLUDE.has(n) || [...EXCLUDE].some((e) => n.startsWith(e + path.sep))) return true;
+  const base = path.basename(n);
+  return base.startsWith(".env") || base.endsWith(".db") || base.endsWith(".db-journal");
+};
+
+console.log(`Building static frontend\n  API:  ${API_BASE}\n  Site: ${SITE_URL}\n  Work: ${WORK}`);
+rmSync(WORK, { recursive: true, force: true });
+mkdirSync(WORK, { recursive: true });
+for (const entry of readdirSync(ROOT)) {
+  if (isExcluded(entry)) continue;
+  cpSync(path.join(ROOT, entry), path.join(WORK, entry), { recursive: true, filter: (src) => !isExcluded(path.relative(ROOT, src)) });
+}
+symlinkSync(path.join(ROOT, "node_modules"), path.join(WORK, "node_modules"), "junction");
+
+const res = spawnSync(process.execPath, [path.join(ROOT, "node_modules/next/dist/bin/next"), "build"], {
+  cwd: WORK,
+  stdio: "inherit",
+  env: {
+    ...process.env,
+    NODE_ENV: "production",
+    NEXT_PUBLIC_STATIC_EXPORT: "1",
+    NEXT_PUBLIC_API_BASE: API_BASE,
+    NEXT_PUBLIC_SITE_URL: SITE_URL,
+    NEXT_TELEMETRY_DISABLED: "1",
+  },
+});
+if (res.status !== 0) process.exit(res.status ?? 1);
+
+rmSync(OUT, { recursive: true, force: true });
+cpSync(path.join(WORK, "out"), OUT, { recursive: true });
+if (!existsSync(path.join(OUT, "index.html"))) throw new Error("Static export has no index.html");
+console.log(`\nStatic site ready in ${path.relative(ROOT, OUT)}/`);

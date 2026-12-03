@@ -1,6 +1,6 @@
 import type { Event, Registration } from "@prisma/client";
 import { formatEventWindow } from "@/lib/format";
-import { siteUrl } from "@/lib/utils";
+import { absoluteApiUrl, siteUrl } from "@/lib/utils";
 import { site } from "@/content/site";
 import type { Mail } from "./send";
 
@@ -89,8 +89,8 @@ export function renderEmail(kind: EmailKind, r: R): Mail {
       break;
     }
     case "confirmed": {
-      const qr = r.ticketToken ? siteUrl(`/api/tickets/${encodeURIComponent(r.ticketToken)}/qr`) : "";
-      const ics = siteUrl(`/api/events/${e.slug}/ics`);
+      const qr = r.ticketToken ? absoluteApiUrl(`/api/tickets/${encodeURIComponent(r.ticketToken)}/qr`) : "";
+      const ics = absoluteApiUrl(`/api/events/${e.slug}/ics`);
       subject = `You're confirmed: ${e.title}`;
       title = "You're confirmed. See you there!";
       body =

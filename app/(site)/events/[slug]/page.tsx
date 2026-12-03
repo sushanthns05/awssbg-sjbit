@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowUpRight, CalendarDays, CalendarPlus, Clock, MapPin, Search } from "lucide-react";
+import { CalendarDays, CalendarPlus, Clock, MapPin, Search } from "lucide-react";
 import { Section } from "@/components/ui/section";
 import { Reveal } from "@/components/motion/reveal";
 import { Button } from "@/components/ui/button";
@@ -9,25 +9,33 @@ import { Badge } from "@/components/ui/badge";
 import { Countdown } from "@/components/home/countdown";
 import { LiveSeats } from "@/components/events/live-seats";
 import { TwoStepRule } from "@/components/events/two-steps";
-import { getEventBySlug } from "@/lib/repo/events";
-import { eventAgenda, eventTags, publicSeatInfo } from "@/lib/domain/event";
+import { getPublicSnapshot } from "@/lib/public-data";
+import { eventAgenda, eventTags } from "@/lib/domain/event";
+import { ClosedNotice, RegisterButton } from "@/components/events/live-bits";
+import { MeetupOnly } from "@/components/site/live-data";
+import { apiUrl } from "@/lib/utils";
 import { formatDate, formatTime } from "@/lib/format";
 import { site } from "@/content/site";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 type Props = { params: Promise<{ slug: string }> };
 
+const findEvent = async (slug: string) => (await getPublicSnapshot()).events.find((e) => e.slug === slug) ?? null;
+
+export async function generateStaticParams() {
+  return (await getPublicSnapshot()).events.map((e) => ({ slug: e.slug }));
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const e = await getEventBySlug((await params).slug);
+  const e = await findEvent((await params).slug);
   if (!e) return { title: "Event not found" };
   return { title: e.title, description: `${e.tagline} ${formatDate(e.startsAt)}, ${formatTime(e.startsAt)} IST at ${e.venue}.`, openGraph: { title: e.title, description: e.tagline } };
 }
 
 export default async function EventPage({ params }: Props) {
-  const event = await getEventBySlug((await params).slug);
-  if (!event || !event.published) notFound();
-  const seat = publicSeatInfo(event);
+  const event = await findEvent((await params).slug);
+  if (!event) notFound();
   const agenda = eventAgenda(event);
   const venueDetail = event.venueDetail && !event.venueDetail.startsWith("TODO") ? event.venueDetail : null;
   const upcoming = event.endsAt > new Date();
@@ -66,27 +74,18 @@ export default async function EventPage({ params }: Props) {
 
           {event.hasRegistration && (
             <Reveal delay={0.1} className="glass h-fit space-y-6 p-6 sm:p-8 lg:sticky lg:top-28">
-              <LiveSeats slug={event.slug} initial={seat} />
-              {seat.state.open ? (
-                <Button asChild size="lg" className="w-full">
-                  <Link href={`/events/${event.slug}/register`}>{seat.state.mode === "waitlist" ? "Join the waitlist" : "Register — Step 1"} <ArrowUpRight className="h-4 w-4" /></Link>
-                </Button>
-              ) : (
-                <p className="rounded-xl border border-line bg-fg/5 p-4 text-center text-sm font-medium">
-                  {{ disabled: "No registration needed.", closed: "Registrations are closed.", not_yet: "Registrations open soon.", ended: "This event has ended.", full: "All seats are taken." }[seat.state.reason]}
-                </p>
-              )}
+              <LiveSeats slug={event.slug} />
+              <RegisterButton slug={event.slug} size="lg" className="w-full" labels={{ register: "Register — Step 1", waitlist: "Join the waitlist" }} />
+              <ClosedNotice slug={event.slug} className="rounded-xl border border-line bg-fg/5 p-4 text-center text-sm font-medium" />
               <div className="grid grid-cols-2 gap-2">
-                <Button asChild variant="secondary" size="sm"><a href={`/api/events/${event.slug}/ics`}><CalendarPlus className="h-4 w-4" /> Calendar</a></Button>
+                <Button asChild variant="secondary" size="sm"><a href={apiUrl(`/api/events/${event.slug}/ics`)}><CalendarPlus className="h-4 w-4" /> Calendar</a></Button>
                 <Button asChild variant="secondary" size="sm"><Link href={`/events/${event.slug}/status`}><Search className="h-4 w-4" /> My status</Link></Button>
               </div>
               <p className="text-xs leading-relaxed text-muted">
                 Entry is only for <strong className="text-fg">Confirmed</strong> attendees: apply here <em>and</em> RSVP on{" "}
-                {seat.state.open ? (
+                <MeetupOnly fallback="Meetup">
                   <a className="font-medium text-accent underline-offset-2 hover:underline" href={event.meetupUrl ?? site.meetupUrl} target="_blank" rel="noopener noreferrer">Meetup</a>
-                ) : (
-                  "Meetup"
-                )}
+                </MeetupOnly>
                 .
               </p>
             </Reveal>

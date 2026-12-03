@@ -13,25 +13,40 @@ export function clientIp(req: NextRequest) {
 }
 
 /**
+ * Origins allowed to call the API from a browser: this server itself, the public site
+ * (NEXT_PUBLIC_SITE_URL, e.g. the Firebase frontend) and anything in ALLOWED_ORIGINS.
+ */
+function allowedOrigins(req: NextRequest) {
+  const hosts = new Set<string>();
+  for (const h of [req.headers.get("host"), req.headers.get("x-forwarded-host")]) if (h) hosts.add(h);
+  for (const u of [process.env.NEXT_PUBLIC_SITE_URL, ...(process.env.ALLOWED_ORIGINS ?? "").split(",")]) {
+    try {
+      if (u?.trim()) hosts.add(new URL(u.trim()).host);
+    } catch {
+      /* ignore malformed entries */
+    }
+  }
+  return hosts;
+}
+
+function originHost(origin: string | null) {
+  if (!origin) return null;
+  try {
+    return new URL(origin).host;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * CSRF defence for JSON endpoints: browsers always send Origin on cross-site POSTs, so we require it to
- * match our own host. Combined with `Content-Type: application/json` (which forces a CORS preflight that
- * we never approve), forms on other sites cannot submit to these endpoints.
+ * be one of our own origins. Together with `Content-Type: application/json` (which forces a CORS
+ * preflight that we only approve for those origins), other sites cannot submit to these endpoints.
  */
 export function assertSameOrigin(req: NextRequest) {
-  const origin = req.headers.get("origin");
-  if (!origin) throw new AppError("FORBIDDEN", "Missing origin");
-  const allowed = new Set(
-    [req.headers.get("host"), req.headers.get("x-forwarded-host"), process.env.NEXT_PUBLIC_SITE_URL && new URL(process.env.NEXT_PUBLIC_SITE_URL).host].filter(
-      Boolean,
-    ) as string[],
-  );
-  let originHost: string;
-  try {
-    originHost = new URL(origin).host;
-  } catch {
-    throw new AppError("FORBIDDEN", "Bad origin");
-  }
-  if (!allowed.has(originHost)) throw new AppError("FORBIDDEN", "Cross-site request blocked");
+  const host = originHost(req.headers.get("origin"));
+  if (!host) throw new AppError("FORBIDDEN", "Missing origin");
+  if (!allowedOrigins(req).has(host)) throw new AppError("FORBIDDEN", "Cross-site request blocked");
   if (!req.headers.get("content-type")?.includes("application/json")) throw new AppError("VALIDATION", "Expected JSON");
 }
 
@@ -48,4 +63,25 @@ export function errorResponse(e: unknown) {
   }
   console.error(e);
   return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });
+}
+
+/** Adds CORS headers for our own frontends ("allowed") or for anyone ("any", read-only public data). */
+export function withCors(req: NextRequest, res: Response, mode: "allowed" | "any" = "allowed") {
+  const origin = req.headers.get("origin");
+  const host = originHost(origin);
+  if (mode === "any") res.headers.set("Access-Control-Allow-Origin", "*");
+  else if (origin && host && allowedOrigins(req).has(host)) {
+    res.headers.set("Access-Control-Allow-Origin", origin);
+    res.headers.append("Vary", "Origin");
+  }
+  return res;
+}
+
+/** Answers CORS preflight requests for JSON POSTs from our frontends. */
+export function preflight(req: NextRequest) {
+  const res = new NextResponse(null, { status: 204 });
+  res.headers.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  res.headers.set("Access-Control-Allow-Headers", "Content-Type");
+  res.headers.set("Access-Control-Max-Age", "86400");
+  return withCors(req, res);
 }

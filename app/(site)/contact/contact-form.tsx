@@ -7,6 +7,8 @@ import { CheckCircle2, Loader2, Send } from "lucide-react";
 import { contactSchema, type ContactInput } from "@/lib/validation";
 import { Field } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
+import { apiUrl } from "@/lib/utils";
+import { postJson } from "@/lib/fetch-json";
 
 export function ContactForm() {
   const [sent, setSent] = useState(false);
@@ -16,12 +18,12 @@ export function ContactForm() {
 
   const onSubmit = handleSubmit(async (values) => {
     setServerError(null);
-    const res = await fetch("/api/contact", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(values) });
+    const res = await postJson(apiUrl("/api/contact"), values);
     if (res.ok) {
       setSent(true);
       reset();
     } else {
-      setServerError((await res.json().catch(() => null))?.error ?? "Could not send your message.");
+      setServerError((res.body.error as string | undefined) ?? "Could not send your message.");
     }
   });
 

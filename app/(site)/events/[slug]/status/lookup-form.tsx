@@ -9,6 +9,8 @@ import { z } from "zod";
 import { statusLookupSchema } from "@/lib/validation";
 import { Field } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
+import { apiUrl } from "@/lib/utils";
+import { postJson } from "@/lib/fetch-json";
 
 type In = z.input<typeof statusLookupSchema>;
 
@@ -23,10 +25,9 @@ export function LookupForm() {
       className="glass space-y-5 p-6 sm:p-8"
       onSubmit={handleSubmit(async (values) => {
         setError(null);
-        const res = await fetch("/api/status", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(values) });
-        const body = await res.json().catch(() => ({}));
-        if (res.ok) router.push(body.statusUrl);
-        else setError(body.error ?? "Could not look that up.");
+        const res = await postJson(apiUrl("/api/status"), values);
+        if (res.ok) router.push(res.body.statusUrl as string);
+        else setError((res.body.error as string | undefined) ?? "Could not look that up.");
       })}
     >
       <Field label="Email you applied with" htmlFor="s-email" error={e.email?.message} required>

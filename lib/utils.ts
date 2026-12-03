@@ -27,3 +27,17 @@ export function initials(name: string) {
     .map((p) => p[0]!.toUpperCase())
     .join("");
 }
+
+/**
+ * Base URL of the API/backend. Empty means "same origin" (the full app on one server). When the
+ * public site is a static export on Firebase, NEXT_PUBLIC_API_BASE points at the Render backend.
+ */
+export function apiUrl(path = "") {
+  const base = (process.env.NEXT_PUBLIC_API_BASE ?? "").replace(/\/$/, "");
+  return `${base}${path}`;
+}
+
+/** Absolute API URL (for emails and calendar files), falling back to the site URL. */
+export function absoluteApiUrl(path = "") {
+  return process.env.NEXT_PUBLIC_API_BASE ? apiUrl(path) : siteUrl(path);
+}
