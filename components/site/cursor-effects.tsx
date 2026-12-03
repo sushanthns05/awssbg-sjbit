@@ -1,28 +1,26 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AnimatePresence, motion, useMotionValue, useSpring } from "framer-motion";
+import { AnimatePresence, animate, motion, useMotionValue, useSpring } from "framer-motion";
 
 type Ripple = { id: number; x: number; y: number };
-const INTERACTIVE = "a, button, [role='tab'], input, select, textarea, label, summary";
+
+const GLOW = 560;
 
 /**
- * Decorative cursor layer: a soft spotlight that trails the pointer, a ring that grows over
- * interactive elements, and a ripple on click. Only for fine pointers (mouse/trackpad) and
- * never when the user prefers reduced motion. The native cursor stays visible.
+ * Decorative cursor layer: a soft spotlight that glides after the pointer, and a ripple on click.
+ * Only for fine pointers (mouse/trackpad) and never when the user prefers reduced motion.
+ * The native cursor stays as it is. Everything moves with transforms on motion values, so
+ * pointer movement never re-renders React and stays on the compositor.
  */
 export function CursorEffects() {
   const [enabled, setEnabled] = useState(false);
-  const [hovering, setHovering] = useState(false);
-  const [pressed, setPressed] = useState(false);
-  const [visible, setVisible] = useState(false);
   const [ripples, setRipples] = useState<Ripple[]>([]);
-  const x = useMotionValue(-200);
-  const y = useMotionValue(-200);
-  const ringX = useSpring(x, { stiffness: 420, damping: 32, mass: 0.6 });
-  const ringY = useSpring(y, { stiffness: 420, damping: 32, mass: 0.6 });
-  const glowX = useSpring(x, { stiffness: 60, damping: 20 });
-  const glowY = useSpring(y, { stiffness: 60, damping: 20 });
+  const x = useMotionValue(-GLOW);
+  const y = useMotionValue(-GLOW);
+  const opacity = useMotionValue(0);
+  const glowX = useSpring(x, { stiffness: 90, damping: 22, mass: 0.9, restDelta: 0.01 });
+  const glowY = useSpring(y, { stiffness: 90, damping: 22, mass: 0.9, restDelta: 0.01 });
 
   useEffect(() => {
     const fine = window.matchMedia("(pointer: fine)");
@@ -39,75 +37,69 @@ export function CursorEffects() {
 
   useEffect(() => {
     if (!enabled) return;
+    let shown = false;
+    const show = (to: number) => animate(opacity, to, { duration: to ? 0.5 : 0.35, ease: "easeOut" });
     const move = (e: PointerEvent) => {
       if (e.pointerType !== "mouse") return;
+      if (!shown) {
+        // First move after entering: start the glow at the pointer instead of sliding in from a corner.
+        glowX.jump(e.clientX);
+        glowY.jump(e.clientY);
+        shown = true;
+        show(1);
+      }
       x.set(e.clientX);
       y.set(e.clientY);
-      setVisible(true);
-      setHovering(!!(e.target as Element | null)?.closest?.(INTERACTIVE));
     };
     const down = (e: PointerEvent) => {
       if (e.pointerType !== "mouse") return;
-      setPressed(true);
       const id = Date.now() + Math.random();
-      setRipples((r) => [...r.slice(-4), { id, x: e.clientX, y: e.clientY }]);
-      setTimeout(() => setRipples((r) => r.filter((p) => p.id !== id)), 650);
+      setRipples((r) => [...r.slice(-3), { id, x: e.clientX, y: e.clientY }]);
+      setTimeout(() => setRipples((r) => r.filter((p) => p.id !== id)), 700);
     };
-    const up = () => setPressed(false);
-    const leave = () => setVisible(false);
+    const leave = () => {
+      shown = false;
+      show(0);
+    };
     window.addEventListener("pointermove", move, { passive: true });
     window.addEventListener("pointerdown", down, { passive: true });
-    window.addEventListener("pointerup", up, { passive: true });
     document.documentElement.addEventListener("pointerleave", leave);
     return () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerdown", down);
-      window.removeEventListener("pointerup", up);
       document.documentElement.removeEventListener("pointerleave", leave);
     };
-  }, [enabled, x, y]);
+  }, [enabled, x, y, glowX, glowY, opacity]);
 
   if (!enabled) return null;
 
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 z-[60] overflow-hidden">
-      {/* Spotlight */}
+      {/* Spotlight (dark theme only) */}
       <motion.div
-        className="absolute h-[560px] w-[560px] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-0 mix-blend-screen transition-opacity duration-500 dark:opacity-100"
+        className="absolute left-0 top-0 hidden rounded-full will-change-transform dark:block"
         style={{
-          left: glowX,
-          top: glowY,
-          opacity: visible ? undefined : 0,
-          background: "radial-gradient(circle, rgba(255,153,0,0.10) 0%, rgba(172,73,252,0.07) 35%, rgba(34,211,238,0.03) 55%, transparent 70%)",
+          width: GLOW,
+          height: GLOW,
+          marginLeft: -GLOW / 2,
+          marginTop: -GLOW / 2,
+          x: glowX,
+          y: glowY,
+          opacity,
+          background: "radial-gradient(circle, rgba(255,153,0,0.09) 0%, rgba(172,73,252,0.06) 35%, rgba(34,211,238,0.025) 55%, transparent 70%)",
         }}
       />
-      {/* Trailing ring */}
-      <motion.div
-        className="absolute rounded-full border border-brand/70"
-        style={{ left: ringX, top: ringY, x: "-50%", y: "-50%" }}
-        animate={{
-          width: hovering ? 52 : 30,
-          height: hovering ? 52 : 30,
-          opacity: visible ? 1 : 0,
-          scale: pressed ? 0.8 : 1,
-          backgroundColor: hovering ? "rgba(255,153,0,0.10)" : "rgba(255,153,0,0)",
-          borderColor: hovering ? "rgba(172,73,252,0.8)" : "rgba(255,153,0,0.7)",
-        }}
-        transition={{ type: "spring", stiffness: 380, damping: 26 }}
-      />
-      {/* Precise dot */}
-      <motion.div className="absolute h-1.5 w-1.5 rounded-full bg-brand" style={{ left: x, top: y, x: "-50%", y: "-50%", opacity: visible ? 1 : 0 }} />
       {/* Click ripples */}
       <AnimatePresence>
         {ripples.map((r) => (
           <motion.span
             key={r.id}
-            className="absolute rounded-full border-2 border-violet-glow"
-            style={{ left: r.x, top: r.y, x: "-50%", y: "-50%" }}
-            initial={{ width: 8, height: 8, opacity: 0.8 }}
-            animate={{ width: 90, height: 90, opacity: 0 }}
+            className="absolute h-20 w-20 rounded-full border border-violet-glow/80 will-change-transform"
+            style={{ left: r.x - 40, top: r.y - 40 }}
+            initial={{ scale: 0.1, opacity: 0.7 }}
+            animate={{ scale: 1, opacity: 0 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.6, ease: "easeOut" }}
+            transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
           />
         ))}
       </AnimatePresence>
