@@ -97,12 +97,17 @@ async function main() {
     console.log(`  + project ${p.slug}`);
   }
 
+  // The first admin always matches SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD: change them on Render and
+  // redeploy to reset this account's password (and re-activate it).
   const email = process.env.SEED_ADMIN_EMAIL?.trim().toLowerCase();
-  const password = process.env.SEED_ADMIN_PASSWORD;
+  const password = process.env.SEED_ADMIN_PASSWORD?.trim();
   if (email && password) {
-    await db.upsertAdmin({ email, name: "Admin", passwordHash: await bcrypt.hash(password, 12) }, { createOnly: true });
+    const existing = await db.findAdmin(email);
+    await db.upsertAdmin({ email, name: existing?.name ?? "Admin", passwordHash: await bcrypt.hash(password, 12) });
     const isSuper = (process.env.ADMIN_EMAILS ?? "").toLowerCase().split(",").map((s) => s.trim()).includes(email);
-    console.log(`  admin account ready: ${email}${isSuper ? " (SUPERADMIN)" : " (add it to ADMIN_EMAILS for superadmin)"}`);
+    console.log(`  admin account ${existing ? "password synced" : "created"}: ${email}${isSuper ? " (SUPERADMIN)" : " — NOT in ADMIN_EMAILS, so it will only be a volunteer"}`);
+  } else {
+    console.log("  SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD not set: no admin account created");
   }
   console.log("Seed complete.");
 }

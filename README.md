@@ -145,7 +145,7 @@ Browser ──► awssbg-sjbit.web.app        (Firebase Hosting: static public s
    | `SEED_ADMIN_EMAIL` | The first admin's email (also in `ADMIN_EMAILS`) |
    | `SEED_ADMIN_PASSWORD` | A strong password for that admin (12+ characters) |
    | `RESEND_API_KEY`, `EMAIL_FROM` | Optional, for real emails ([resend.com](https://resend.com)). Leave empty to skip |
-3. **Apply**. The build (5–10 min) seeds the Launch Event, team, projects and your admin into Firestore (only the first time; later deploys leave data alone), then builds.
+3. **Apply**. The build (5–10 min) seeds the Launch Event, team and projects into Firestore (only the first time; later deploys leave them alone) and creates your admin. On every deploy the first admin's password is reset to `SEED_ADMIN_PASSWORD`, so to recover the login, change it on Render and redeploy.
 4. Check `https://awssbg-sjbit.onrender.com/api/public/live` shows JSON, then sign in at **https://awssbg-sjbit.web.app/admin**.
 5. If Render gave a different URL: in **Environment**, set `NEXT_PUBLIC_API_BASE` and `NEXTAUTH_URL` to it and redeploy, then run `FRONTEND_API_BASE=<that URL> npm run deploy:frontend` and update the `/admin` redirect in `firebase.json`.
 
