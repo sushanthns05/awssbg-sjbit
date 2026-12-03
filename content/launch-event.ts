@@ -21,12 +21,6 @@ export const launchEvent = {
   meetupConfirmHours: 72,
   reminderHours: 48,
   tags: ["Launch", "Community", "Cloud"],
-  /** TODO: replace with the final run-of-show. */
-  agenda: [
-    { time: "1:30 PM", title: "Check-in", detail: "Show your QR ticket at the entrance." },
-    { time: "2:00 PM", title: "Welcome & what AWS Student Builder Groups are", detail: "TODO: speaker" },
-    { time: "2:30 PM", title: "Meet the teams", detail: "Leads from all five teams on what they will run this year." },
-    { time: "3:15 PM", title: "Hands-on: your first deployment on AWS", detail: "TODO: session details" },
-    { time: "4:00 PM", title: "Q&A, networking and group photo" },
-  ],
+  /** Run-of-show. Empty until the final agenda is confirmed; add it here or from Admin → Events. */
+  agenda: [] as { time: string; title: string; detail?: string }[],
 } as const;

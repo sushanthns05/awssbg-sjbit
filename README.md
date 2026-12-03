@@ -20,7 +20,7 @@ Requires Node 20+.
 npm install
 cp .env.example .env          # then edit ADMIN_EMAILS / SEED_ADMIN_* (see below)
 npx prisma migrate dev        # creates prisma/dev.db (SQLite)
-npm run db:seed               # Launch Event, team roster, sample projects, first admin
+npm run db:seed               # Launch Event, team roster, projects, first admin
 npm run dev                   # http://localhost:3000
 ```
 
@@ -55,7 +55,7 @@ All editable copy lives in [`content/`](content), with every unknown value marke
 | `content/site.ts` | Name, address, map, socials, contact email, footer note |
 | `content/launch-event.ts` | Official Launch Event details (seeded into the DB) |
 | `content/team.ts` | Team roster: Student Leader, then five teams (Lead → Co-Lead → Members) |
-| `content/projects.ts` | Seed projects (`placeholder: true` shows a "Sample" label) |
+| `content/projects.ts` | Seed projects (real projects only) |
 | `content/home.ts`, `content/about.ts` | Home and About page copy |
 
 After the first seed, **events, team members and projects are edited from the admin dashboard** (the DB is the source of truth). Team photos: put them in `public/team/` and set the photo path (e.g. `/team/kaustubh.jpg`) in **Admin → Team**.
@@ -178,8 +178,8 @@ tests/             Vitest suites
 - [ ] Co-Leads for each team, if any (none were listed in the roster)
 - [ ] GitHub org and WhatsApp group links in `content/site.ts` (hidden until set)
 - [ ] Group contact email in `content/site.ts` (`contactEmail`)
-- [ ] Final Launch Event agenda and speakers (Admin → Events & seats)
-- [ ] Real projects to replace the samples (Admin → Projects)
+- [ ] Launch Event agenda and speakers (Admin → Events & seats); the agenda stays hidden until added
+- [ ] Add the group's real projects (Admin → Projects); only this website is listed so far
 - [ ] Confirm the postal address and map pin, and the data-retention period in the Privacy Policy
 - [ ] Resend API key and a verified sending domain, so emails are actually delivered
 - [ ] Logo: the current pixel-chip mark is in `components/site/logo.tsx` and `app/icon.svg`
