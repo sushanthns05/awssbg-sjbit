@@ -11,6 +11,7 @@ import { parseJson } from "@/lib/utils";
 import { AdminHeader, Panel } from "@/components/admin/ui";
 import { Badge } from "@/components/ui/badge";
 import { RegistrationActions } from "./actions-panel";
+import { site } from "@/content/site";
 
 export default async function RegistrationDetail({ params }: { params: Promise<{ id: string }> }) {
   const admin = await requireAdminPage();
@@ -60,7 +61,7 @@ export default async function RegistrationDetail({ params }: { params: Promise<{
         </Panel>
         <div className="space-y-6">
           {admin.role === "SUPERADMIN" ? (
-            <RegistrationActions id={reg.id} status={status} allowed={[...TRANSITIONS[status]]} meetupVerified={!!reg.meetupVerifiedAt} notes={reg.notes ?? ""} eventId={reg.eventId} />
+            <RegistrationActions id={reg.id} status={status} allowed={[...TRANSITIONS[status]]} meetupVerified={!!reg.meetupVerifiedAt} notes={reg.notes ?? ""} eventId={reg.eventId} meetupUrl={reg.event.meetupUrl ?? site.meetupUrl} meetupIdentifier={reg.meetupIdentifier} />
           ) : (
             <Panel><p className="text-sm text-muted">Volunteers can view applications. Ask a superadmin to change statuses.</p></Panel>
           )}

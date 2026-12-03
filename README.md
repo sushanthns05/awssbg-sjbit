@@ -4,7 +4,7 @@ Website and event-registration system for the AWS Student Builder Group at SJB I
 
 - **Public site:** Home, About, Projects, Events (+ event detail, registration, status), Team, Contact, Privacy
 - **Registration:** two mandatory steps (apply here → RSVP on Meetup), admin-controlled seats, waitlist, QR tickets, `.ics` calendar
-- **Admin (`<backend>/admin`):** dashboard with charts, applications table with bulk actions, seat limits, Meetup CSV import, CSV exports, QR check-in, contact inbox, team/projects/events editing, audit log, admin accounts
+- **Admin (`https://awssbg-sjbit.web.app/admin`, which redirects to the Render backend):** dashboard with charts, applications table with bulk actions, seat limits, Meetup CSV import, CSV exports, QR check-in, contact inbox, team/projects/events editing, audit log, admin accounts
 
 > AWS Student Builder Groups are student-run communities; AWS and the AWS logo are trademarks of Amazon.com, Inc. This site does not claim AWS endorsement.
 
@@ -99,6 +99,10 @@ Meetup has **no free public API** for checking RSVPs, so verification works like
 4. Resolve unmatched rows by hand: open the applicant and tick **Meetup RSVP verified**.
 
 The logic sits behind a `MeetupVerifier` interface ([`lib/meetup/verifier.ts`](lib/meetup/verifier.ts)), so an API or webhook integration can replace the CSV import later.
+
+### Deleting registrations (and Meetup)
+
+Superadmins can permanently delete registrations: one at a time (applicant page → *Delete personal data*) or in bulk (select rows → **Delete**). The seat is freed, and the audit log keeps only the application code. Meetup offers no API to remove RSVPs, so after deleting, the dashboard lists each person's Meetup name with a link to Meetup. Remove them there by hand (event → *Attendees* → *Remove*).
 
 ### Scheduled jobs
 

@@ -6,6 +6,7 @@ import {
   bulkApproveFirstN,
   changeStatus,
   checkIn,
+  eraseRegistration,
   markMeetupVerified,
   runScheduledJobs,
   submitApplication,
@@ -329,5 +330,20 @@ describe("Meetup visibility", () => {
     expect(await isMeetupVisible()).toBe(false);
     await prisma.event.update({ where: { slug: SLUG }, data: { registrationOpen: true, registrationOpensAt: new Date(Date.now() + 3_600_000) } });
     expect(await isMeetupVisible()).toBe(false);
+  });
+});
+
+describe("deleting a registration", () => {
+  it("frees the seat and returns the Meetup name to remove on Meetup", async () => {
+    await resetEvent({ capacity: 2 });
+    const r = await submitApplication(SLUG, input({ meetupIdentifier: "Delete Me On Meetup" }));
+    await changeStatus(r.id, "APPROVED", ADMIN);
+    expect(await seats()).toBe(1);
+    const gone = await eraseRegistration(r.id, ADMIN);
+    expect(gone).toMatchObject({ meetup: "Delete Me On Meetup", meetupVerified: false });
+    expect(await prisma.registration.findUnique({ where: { id: r.id } })).toBeNull();
+    expect(await seats()).toBe(0);
+    const log = await prisma.auditLog.findFirst({ where: { action: "registration.deleted", entityId: r.id } });
+    expect(log?.details).not.toContain("Delete Me On Meetup");
   });
 });

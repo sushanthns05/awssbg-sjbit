@@ -102,11 +102,23 @@ export async function notesAction(id: string, notes: string) {
   }, "Notes saved");
 }
 
-export async function deleteRegistrationAction(id: string) {
+export type DeletedPerson = { name: string; meetup: string; meetupVerified: boolean };
+
+/** Permanently deletes registrations (one or many). Returns the people so admins can clean up Meetup too. */
+export async function deleteRegistrationsAction(ids: string[]) {
   return run(async () => {
     const admin = await requireAdmin("SUPERADMIN");
-    await eraseRegistration(id, admin.email);
-  }, "Registration and personal data deleted");
+    const list = z.array(z.string().max(40)).min(1).max(500).parse(ids);
+    const deleted: DeletedPerson[] = [];
+    for (const id of list) {
+      try {
+        deleted.push(await eraseRegistration(id, admin.email));
+      } catch (e) {
+        if (!(e instanceof AppError && e.code === "NOT_FOUND")) throw e;
+      }
+    }
+    return deleted;
+  }, (d) => `Deleted ${d.length} registration${d.length === 1 ? "" : "s"}. Remember to remove ${d.length === 1 ? "them" : "these people"} on Meetup too.`);
 }
 
 export async function meetupImportAction(eventId: string, csv: string, apply: boolean): Promise<ActionResult<VerificationReport>> {

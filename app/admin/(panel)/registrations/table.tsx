@@ -3,13 +3,14 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, Loader2 } from "lucide-react";
+import { CheckCircle2, Loader2, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/admin/toast";
+import { MeetupCleanup } from "@/components/admin/meetup-cleanup";
 import { statusMeta, type Status } from "@/lib/domain/status";
 import { formatDateTime } from "@/lib/format";
-import { bulkApproveFirstNAction, bulkMeetupVerifiedAction, bulkStatusAction, meetupVerifiedAction, setStatusAction } from "../../actions";
+import { bulkApproveFirstNAction, bulkMeetupVerifiedAction, bulkStatusAction, deleteRegistrationsAction, meetupVerifiedAction, setStatusAction, type DeletedPerson } from "../../actions";
 
 type Row = {
   id: string;
@@ -25,9 +26,10 @@ type Row = {
   createdAt: string;
 };
 
-export function RegistrationsTable({ rows, eventId, canEdit, seatsLeft }: { rows: Row[]; eventId: string; canEdit: boolean; seatsLeft: number }) {
+export function RegistrationsTable({ rows, eventId, canEdit, seatsLeft, meetupUrl }: { rows: Row[]; eventId: string; canEdit: boolean; seatsLeft: number; meetupUrl: string }) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [pending, start] = useTransition();
+  const [deleted, setDeleted] = useState<DeletedPerson[]>([]);
   const [firstN, setFirstN] = useState(Math.max(1, Math.min(seatsLeft, 10)));
   const toast = useToast();
   const router = useRouter();
@@ -50,6 +52,7 @@ export function RegistrationsTable({ rows, eventId, canEdit, seatsLeft }: { rows
 
   return (
     <div className="space-y-3">
+      <MeetupCleanup people={deleted} meetupUrl={meetupUrl} onClose={() => setDeleted([])} />
       {canEdit && (
         <div className="glass flex flex-wrap items-center gap-2 p-3 text-sm">
           <span className="mr-1 text-muted">{selected.size} selected</span>
@@ -57,6 +60,21 @@ export function RegistrationsTable({ rows, eventId, canEdit, seatsLeft }: { rows
           <Button size="sm" variant="secondary" disabled={!selected.size || pending} onClick={() => act(() => bulkMeetupVerifiedAction([...selected]))}>Mark Meetup verified</Button>
           <Button size="sm" variant="secondary" disabled={!selected.size || pending} onClick={() => act(() => bulkStatusAction([...selected], "WAITLISTED"))}>Waitlist</Button>
           <Button size="sm" variant="secondary" disabled={!selected.size || pending} onClick={() => { if (confirm(`Reject ${selected.size} application(s)? They will be emailed.`)) act(() => bulkStatusAction([...selected], "REJECTED")); }}>Reject</Button>
+          <Button
+            size="sm"
+            variant="danger"
+            disabled={!selected.size || pending}
+            onClick={() => {
+              if (!confirm(`Permanently delete ${selected.size} registration(s) and their personal data? Seats are freed. This cannot be undone.`)) return;
+              act(async () => {
+                const r = await deleteRegistrationsAction([...selected]);
+                if (r.ok && r.data) setDeleted(r.data);
+                return r;
+              });
+            }}
+          >
+            <Trash2 className="h-4 w-4" /> Delete
+          </Button>
           <span className="mx-2 hidden h-6 w-px bg-line sm:block" />
           <label className="flex items-center gap-2">
             <span className="text-muted">Approve first</span>

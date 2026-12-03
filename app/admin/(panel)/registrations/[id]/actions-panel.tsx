@@ -1,13 +1,15 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Loader2, Mail, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/admin/ui";
 import { useToast } from "@/components/admin/toast";
+import { MeetupCleanup } from "@/components/admin/meetup-cleanup";
 import { statusMeta, type Status } from "@/lib/domain/status";
-import { deleteRegistrationAction, meetupVerifiedAction, notesAction, resendEmailAction, setStatusAction } from "../../../actions";
+import { deleteRegistrationsAction, meetupVerifiedAction, notesAction, resendEmailAction, setStatusAction, type DeletedPerson } from "../../../actions";
 
 const VERB: Partial<Record<Status, string>> = {
   APPROVED: "Approve (hold a seat)",
@@ -20,10 +22,11 @@ const VERB: Partial<Record<Status, string>> = {
   NO_SHOW: "Mark no-show",
 };
 
-export function RegistrationActions({ id, status, allowed, meetupVerified, notes, eventId }: { id: string; status: Status; allowed: Status[]; meetupVerified: boolean; notes: string; eventId: string }) {
+export function RegistrationActions({ id, status, allowed, meetupVerified, notes, eventId, meetupUrl, meetupIdentifier }: { id: string; status: Status; allowed: Status[]; meetupVerified: boolean; notes: string; eventId: string; meetupUrl: string; meetupIdentifier: string }) {
   const [pending, start] = useTransition();
   const [text, setText] = useState(notes);
   const [reason, setReason] = useState("");
+  const [deleted, setDeleted] = useState<DeletedPerson[] | null>(null);
   const toast = useToast();
   const router = useRouter();
   const act = (fn: () => ReturnType<typeof notesAction>, after?: () => void) =>
@@ -33,6 +36,15 @@ export function RegistrationActions({ id, status, allowed, meetupVerified, notes
       if (r.ok) after?.();
       router.refresh();
     });
+
+  if (deleted) {
+    return (
+      <Panel title="Deleted">
+        <MeetupCleanup people={deleted} meetupUrl={meetupUrl} onClose={() => router.push(`/admin/registrations?event=${eventId}`)} />
+        <Button asChild size="sm" variant="secondary" className="mt-4"><Link href={`/admin/registrations?event=${eventId}`}>Back to applications</Link></Button>
+      </Panel>
+    );
+  }
 
   // Confirmation goes through the Meetup checkbox, check-in through the scanner.
   const buttons = allowed.filter((s) => s !== "CONFIRMED" && s !== "CHECKED_IN" && !(status === "CONFIRMED" && s === "APPROVED"));
@@ -84,7 +96,10 @@ export function RegistrationActions({ id, status, allowed, meetupVerified, notes
       </Panel>
 
       <Panel title="Privacy">
-        <p className="text-sm text-muted">Permanently delete this person&apos;s registration and personal data (for example on request). Frees their seat. This cannot be undone.</p>
+        <p className="text-sm text-muted">
+          Permanently delete this person&apos;s registration and personal data (for example on request). Frees their seat. This cannot be undone.
+          It does not remove their Meetup RSVP: after deleting, remove <strong className="text-fg">{meetupIdentifier}</strong> from the event&apos;s attendees on Meetup.
+        </p>
         <Button
           size="sm"
           variant="danger"
@@ -92,7 +107,11 @@ export function RegistrationActions({ id, status, allowed, meetupVerified, notes
           disabled={pending}
           onClick={() => {
             if (!confirm("Permanently delete this registration and all personal data? This cannot be undone.")) return;
-            act(() => deleteRegistrationAction(id), () => router.push(`/admin/registrations?event=${eventId}`));
+            start(async () => {
+              const r = await deleteRegistrationsAction([id]);
+              toast(r);
+              if (r.ok && r.data) setDeleted(r.data);
+            });
           }}
         >
           <Trash2 className="h-4 w-4" /> Delete personal data

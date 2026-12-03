@@ -8,6 +8,7 @@ import { YEAR_LABELS } from "@/lib/validation";
 import { AdminHeader } from "@/components/admin/ui";
 import { EventPicker } from "@/components/admin/event-picker";
 import { Button } from "@/components/ui/button";
+import { site } from "@/content/site";
 import { RegistrationsTable } from "./table";
 
 type SP = { event?: string; q?: string; status?: string; college?: string; year?: string; sort?: string; page?: string };
@@ -74,6 +75,7 @@ export default async function RegistrationsPage({ searchParams }: { searchParams
         eventId={event.id}
         canEdit={admin.role === "SUPERADMIN"}
         seatsLeft={seatsLeft(event)}
+        meetupUrl={event.meetupUrl ?? site.meetupUrl}
       />
 
       <nav aria-label="Pagination" className="mt-4 flex items-center justify-between text-sm text-muted">

@@ -210,10 +210,15 @@ export async function setNotes(id: string, notes: string, actor: string) {
   await audit(actor, "registration.notes", "Registration", id);
 }
 
+/**
+ * Permanently deletes a registration (frees its seat). Returns who it was so the admin can also
+ * remove their RSVP on Meetup, which has no API we can call for that.
+ */
 export async function eraseRegistration(id: string, actor: string) {
   const reg = await deleteRegistration(id);
   // Only non-personal identifiers go in the audit log.
   await audit(actor, "registration.deleted", "Registration", id, { applicationCode: reg.applicationCode, status: reg.status });
+  return { name: reg.fullName, meetup: reg.meetupIdentifier, meetupVerified: !!reg.meetupVerifiedAt };
 }
 
 /* ------------------------------------------------------------------ */
