@@ -209,7 +209,7 @@ render.yaml        Render blueprint for the backend
 ## TODO before launch
 
 - [ ] Real photos for team members (`public/team/`) and LinkedIn/GitHub links (Admin → Team)
-- [ ] Co-Leads for each team, if any (none were listed in the roster)
+- [ ] Co-Lead for Social Media, Marketing & Outreach (shown as an open position until decided)
 - [ ] GitHub org link in `content/site.ts` (hidden until set)
 - [ ] Group contact email in `content/site.ts` (`contactEmail`)
 - [ ] Launch Event agenda and speakers (Admin → Events & seats); the agenda stays hidden until added

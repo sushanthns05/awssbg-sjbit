@@ -80,7 +80,7 @@ export const members: SeedMember[] = [
   },
 
   m("TECHNICAL", "LEAD", "Sagar S"),
-  m("TECHNICAL", "MEMBER", "Sushanth N S"),
+  m("TECHNICAL", "CO_LEAD", "Sushanth N S"),
   m("TECHNICAL", "MEMBER", "Yogesh R"),
   m("TECHNICAL", "MEMBER", "Shriram"),
   m("TECHNICAL", "MEMBER", "Sinchana R"),
@@ -88,7 +88,7 @@ export const members: SeedMember[] = [
   m("TECHNICAL", "MEMBER", "Rohan K"),
 
   m("EVENTS_PR", "LEAD", "Pushkarni"),
-  m("EVENTS_PR", "MEMBER", "Tharun R"),
+  m("EVENTS_PR", "CO_LEAD", "Tharun R"),
   m("EVENTS_PR", "MEMBER", "Chinmayi L D"),
   m("EVENTS_PR", "MEMBER", "Ganesh J"),
   m("EVENTS_PR", "MEMBER", "C K Renu Sharvari"),
@@ -98,15 +98,15 @@ export const members: SeedMember[] = [
   m("CREATIVE", "MEMBER", "Jashwanth"),
   m("CREATIVE", "MEMBER", "Keerthi Tukaram"),
   m("CREATIVE", "MEMBER", "Anirudh C J"),
-  m("CREATIVE", "MEMBER", "Chaya"),
+  m("CREATIVE", "CO_LEAD", "Chaya"),
 
   m("SOCIAL", "LEAD", "Siri Mirje"),
-  m("SOCIAL", "MEMBER", "Open position", true), // Vacant slot (previous member has exited). TODO: fill when someone joins.
+  m("SOCIAL", "CO_LEAD", "Open position", true), // Co-Lead to be decided (vacant slot). TODO: fill when decided.
   m("SOCIAL", "MEMBER", "Sumedh"),
   m("SOCIAL", "MEMBER", "Vishnu Priya"),
 
   m("OPERATIONS", "LEAD", "Ashish Marpalli"),
-  m("OPERATIONS", "MEMBER", "Samith V"),
+  m("OPERATIONS", "CO_LEAD", "Samith V"),
   m("OPERATIONS", "MEMBER", "Lakshmi B"),
   m("OPERATIONS", "MEMBER", "Chandhan K"),
   m("OPERATIONS", "MEMBER", "Ankita V"),
