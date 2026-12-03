@@ -15,3 +15,6 @@ firebase-public
 .frontend-build
 firestore-debug.log
 *-debug.log
+
+# Original member photos (large, may carry phone location data). `npm run team:photos` makes the web copies in public/team.
+/Pictures/

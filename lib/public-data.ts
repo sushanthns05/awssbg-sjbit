@@ -7,6 +7,7 @@ import { launchEvent } from "@/content/launch-event";
 import { otherEvents } from "@/content/events";
 import { members } from "@/content/team";
 import { projects as contentProjects } from "@/content/projects";
+import { withTeamPhotos } from "@/lib/team-photos";
 
 /**
  * Everything the public pages render. On the full server (Render) it comes straight from the
@@ -115,9 +116,10 @@ function snapshotFromContent(): PublicSnapshot {
 }
 
 export const getPublicSnapshot = cache(async (): Promise<PublicSnapshot> => {
-  if (!IS_STATIC_EXPORT) return snapshotFromDb();
   const file = process.env.SNAPSHOT_FILE;
-  return file ? snapshotFromFile(file) : snapshotFromContent();
+  const s = !IS_STATIC_EXPORT ? await snapshotFromDb() : file ? snapshotFromFile(file) : snapshotFromContent();
+  // Members without a photo set in the admin get the one from /Pictures, if there is one.
+  return { ...s, team: withTeamPhotos(s.team) };
 });
 
 /* ---------- derived helpers used by pages ---------- */

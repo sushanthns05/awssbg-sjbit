@@ -19,7 +19,8 @@
     "postinstall": "prisma generate",
     "build:render": "tsx prisma/seed.ts && next build",
     "build:frontend": "node scripts/build-frontend.mjs",
-    "deploy:frontend": "node scripts/build-frontend.mjs && firebase deploy --only hosting:awssbg-sjbit --project surya-4f39a",
+    "team:photos": "tsx scripts/team-photos.ts",
+    "deploy:frontend": "npm run team:photos && node scripts/build-frontend.mjs && firebase deploy --only hosting:awssbg-sjbit --project surya-4f39a",
     "test:firestore": "firebase emulators:exec --config firebase.emulators.json --only firestore --project demo-awssbg \"vitest run\""
   },
   "prisma": {

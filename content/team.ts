@@ -3,8 +3,8 @@
  * The seed script loads this into the DB; after that, edit members from /admin/team.
  * Phone numbers from the roster are intentionally NOT stored or published.
  *
- * TODO: add photos (put files in /public/team and set `photo: "/team/<file>.jpg"`),
- *       LinkedIn and GitHub links for each member.
+ * Photos come from the /Pictures folder via `npm run team:photos` (see lib/team-photos.ts).
+ * TODO: LinkedIn and GitHub links for each member.
  */
 export type TeamKey = "LEADERSHIP" | "TECHNICAL" | "EVENTS_PR" | "CREATIVE" | "SOCIAL" | "OPERATIONS";
 export type Tier = "LEADER" | "LEAD" | "CO_LEAD" | "MEMBER";

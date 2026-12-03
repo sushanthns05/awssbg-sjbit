@@ -62,7 +62,7 @@ All editable copy lives in [`content/`](content), with every unknown value marke
 | `content/projects.ts` | Seed projects (real projects only) |
 | `content/home.ts`, `content/about.ts` | Home and About page copy |
 
-After the first seed, **events, team members and projects are edited from the admin dashboard** (the DB is the source of truth). Team photos: put them in `public/team/` and set the photo path (e.g. `/team/kaustubh.jpg`) in **Admin → Team**.
+After the first seed, **events, team members and projects are edited from the admin dashboard** (the DB is the source of truth). Team photos: drop the originals in the `Pictures/` folder named like `Rohan K[Member, Technical Team].jpeg` (the part before `[` is the member's name; small spelling differences are fine), then run `npm run team:photos` (also run by `npm run deploy:frontend`). It writes square web copies to `public/team/` and `content/team-photos.json`; commit both. `Pictures/` itself is git-ignored because originals are large and can carry phone location data. A photo path set in **Admin → Team** overrides the one from `Pictures/`. If a crop misses the face, add the member to `CROPS` in `scripts/team-photos.ts`.
 
 ## How registration works
 
@@ -195,7 +195,7 @@ render.yaml        Render blueprint for the backend
 
 ## TODO before launch
 
-- [ ] Real photos for team members (`public/team/`) and LinkedIn/GitHub links (Admin → Team)
+- [ ] Photos for the remaining team members (add to `Pictures/`, then `npm run deploy:frontend`) and LinkedIn/GitHub links (Admin → Team)
 - [ ] Co-Lead for Social Media, Marketing & Outreach (shown as an open position until decided)
 - [ ] GitHub org link in `content/site.ts` (hidden until set)
 - [ ] Group contact email in `content/site.ts` (`contactEmail`)
