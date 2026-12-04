@@ -1,0 +1,74 @@
+# Keeps the public site (Firebase Hosting) in step with what's saved in the admin dashboard.
+#
+# - Right after a save in admin: the backend starts this workflow (needs GITHUB_DEPLOY_TOKEN on Render).
+# - Every 10 minutes as a fallback: rebuilds only if the content changed since the last publish.
+# - On every push to main: rebuilds so code changes go live too.
+#
+# One-time setup: Repo → Settings → Secrets and variables → Actions → New repository secret:
+#   FIREBASE_SERVICE_ACCOUNT  the same Firebase service-account JSON that's set on Render
+#   (or FIREBASE_TOKEN from `firebase login:ci`, if that account can't deploy Hosting).
+name: Publish site
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Rebuild even if the content hasn't changed
+        type: boolean
+        default: false
+
+# One publish at a time; a run started meanwhile waits and then publishes the newest content.
+concurrency:
+  group: publish-site
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Decide whether to publish
+        id: decide
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ] && [ -z "$FIREBASE_TOKEN" ]; then
+            echo "::notice::Add the FIREBASE_SERVICE_ACCOUNT secret to turn on automatic publishing."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event_name }}" = "push" ] || [ "${{ inputs.force }}" = "true" ]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            node scripts/content-version.mjs check
+            grep -q "changed=true" "$GITHUB_OUTPUT" && echo "publish=true" >> "$GITHUB_OUTPUT" || echo "publish=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install
+        if: steps.decide.outputs.publish == 'true'
+        run: npm ci
+
+      - name: Build the static site from the backend's content
+        if: steps.decide.outputs.publish == 'true'
+        env:
+          REQUIRE_SNAPSHOT: "1"
+        run: node scripts/build-frontend.mjs
+
+      - name: Deploy to Firebase Hosting
+        if: steps.decide.outputs.publish == 'true'
+        run: |
+          if [ -n "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-sa.json"
+            export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/firebase-sa.json"
+            unset FIREBASE_TOKEN
+          fi
+          npx --yes firebase-tools@14 deploy --only hosting:awssbg-sjbit --project surya-4f39a --non-interactive \
+            --message "Auto-publish (${{ github.event_name }})"
+          rm -f "$RUNNER_TEMP/firebase-sa.json"

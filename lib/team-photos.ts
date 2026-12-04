@@ -11,8 +11,17 @@ function key(name: string) {
   return name.toLowerCase().replace(/[^a-z]/g, "");
 }
 
+/**
+ * Exact name first; otherwise a name that extends a photo's name or is cut short of it
+ * (an initial added in admin: "Deekshitha J A" still finds "Deekshitha"), when exactly one photo fits.
+ */
 export function teamPhotoFor(name: string): string | null {
-  return byName.get(key(name)) ?? null;
+  const k = key(name);
+  if (!k) return null;
+  const exact = byName.get(k);
+  if (exact) return exact;
+  const near = [...byName].filter(([p]) => p.length >= 4 && (k.startsWith(p) || p.startsWith(k)));
+  return near.length === 1 ? near[0][1] : null;
 }
 
 export function withTeamPhotos<T extends Pick<TeamMember, "name" | "photo" | "vacant">>(team: T[]): T[] {

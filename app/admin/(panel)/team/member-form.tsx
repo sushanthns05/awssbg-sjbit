@@ -22,13 +22,20 @@ export function MemberForm({ m }: { m?: TeamMember }) {
           </select>
         </label>
         <Input label="Display role" name="title" defaultValue={m?.title} required />
-        <Input label="Photo" name="photo" defaultValue={m?.photo ?? ""} placeholder="/team/name.jpg" hint="Put the file in /public/team" />
+        <label className="block text-sm">
+          <span className="font-medium">Photo</span>
+          <input name="photoFile" type="file" accept="image/jpeg,image/png,image/webp" className="field mt-1 file:mr-3 file:rounded-full file:border-0 file:bg-brand file:px-3 file:py-1 file:text-ink" />
+          <span className="mt-1 block text-xs text-muted">
+            JPG, PNG or WebP, up to 4 MB. Cropped to a square around the face. {m?.photo ? "Leave empty to keep the current photo." : ""}
+          </span>
+        </label>
         <Input label="LinkedIn URL" name="linkedin" type="url" defaultValue={m?.linkedin ?? ""} />
         <Input label="GitHub URL" name="github" type="url" defaultValue={m?.github ?? ""} />
         <Input label="Public email (optional)" name="email" type="email" defaultValue={m?.email ?? ""} hint="Shown on the team page" />
         <Input label="Order" name="order" type="number" min={0} defaultValue={m?.order ?? 0} />
       </div>
       <Check name="vacant" label="Vacant slot (shown as “Open position”)" defaultChecked={m?.vacant} />
+      {m?.photo && <Check name="removePhoto" label="Remove the uploaded photo (falls back to the one from Pictures/, if any)" />}
     </ActionForm>
   );
 }

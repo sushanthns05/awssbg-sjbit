@@ -30,6 +30,7 @@ import { reconcileSeatCounters } from "@/lib/repo/registrations";
 import * as content from "@/lib/repo/content";
 import * as events from "@/lib/repo/events";
 import { audit } from "@/lib/repo/audit";
+import { requestSitePublish } from "@/lib/publish";
 import { store } from "@/lib/data";
 import { countRegistrations } from "@/lib/repo/registrations";
 
@@ -39,6 +40,8 @@ async function run<T>(fn: () => Promise<T>, message?: string | ((r: T) => string
   try {
     const data = await fn();
     revalidatePath("/", "layout");
+    // The public site is a static copy on Firebase: ask for a rebuild (skipped there if public content didn't change).
+    requestSitePublish();
     return { ok: true, data, message: typeof message === "function" ? message(data) : message };
   } catch (e) {
     if (e instanceof AppError) return { ok: false, error: e.message };
@@ -232,15 +235,21 @@ export async function saveTeamMemberAction(id: string | null, fd: FormData) {
       team: str(fd, "team"),
       tier: str(fd, "tier"),
       title: str(fd, "title"),
-      photo: str(fd, "photo"),
+      photo: "",
       linkedin: str(fd, "linkedin"),
       github: str(fd, "github"),
       email: str(fd, "email"),
       vacant: bool(fd, "vacant"),
       order: str(fd, "order") || 0,
     });
-    const saved = id ? await content.updateTeamMember(id, d) : await content.createTeamMember(d);
-    await audit(admin.email, id ? "team.update" : "team.create", "TeamMember", saved.id, { name: saved.name });
+    // Photo: a new upload wins, "remove" clears it, otherwise the current photo is kept.
+    const file = fd.get("photoFile");
+    const uploaded = file instanceof File && file.size > 0 ? await speakerService.processSpeakerPhoto(file) : null;
+    const current = id ? (await content.listTeamMembers()).find((m) => m.id === id)?.photo ?? null : null;
+    const photo = uploaded ?? (bool(fd, "removePhoto") ? null : current);
+    const data = { ...d, photo };
+    const saved = id ? await content.updateTeamMember(id, data) : await content.createTeamMember(data);
+    await audit(admin.email, id ? "team.update" : "team.create", "TeamMember", saved.id, { name: saved.name, photo: uploaded ? "uploaded" : undefined });
   }, "Team member saved");
 }
 

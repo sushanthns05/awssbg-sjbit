@@ -142,7 +142,9 @@ Browser ──► awssbg-sjbit.web.app        (Firebase Hosting: static public s
 - **Frontend:** the public pages, built as static files by `npm run build:frontend` and served by Firebase Hosting (free Spark plan).
 - **Backend:** the same Next.js app on Render (free plan). It serves every `/api/*` route and the **admin dashboard (`https://awssbg-sjbit.web.app/admin` redirects there)**.
 - **Data:** Cloud Firestore in the existing Firebase project *Surya* (free Spark quota: 50k reads / 20k writes per day). All collections start with `sbg_` so they never mix with the project's other apps. Only the server talks to Firestore, through the Admin SDK. This setup never deploys Firestore rules or indexes, so the other apps' settings are untouched.
-- Seats, registration open/closed and Meetup-link visibility are fetched live in the browser. Event, team and project *text* is baked into the frontend at build time, so re-run `npm run deploy:frontend` after editing those in admin.
+- Seats, registration open/closed and Meetup-link visibility are fetched live in the browser. Everything else (events, team, photos uploaded in admin, projects, agenda, speakers, FAQ) is baked into the frontend at build time and **republished automatically** by `.github/workflows/publish-site.yml`: right after an admin save (when `GITHUB_DEPLOY_TOKEN` is set on Render), every 10 minutes if the content changed, and on every push to `main`. It compares a fingerprint of the content with `/content-version.txt` on the live site, so unchanged content isn't rebuilt.
+  - **One-time setup.** GitHub repo → Settings → Secrets and variables → Actions → add `FIREBASE_SERVICE_ACCOUNT` (the same service-account JSON as on Render; if its deploy fails with a permission error, give that account the *Firebase Hosting Admin* role, or add `FIREBASE_TOKEN` from `firebase login:ci` instead). For instant publishing, on Render add `GITHUB_DEPLOY_TOKEN`: a fine-grained GitHub token for this repository with *Actions: Read and write*.
+  - `npm run deploy:frontend` still works for a manual publish.
 
 ### Step 1: Firebase service account (lets Render use Firestore)
 
@@ -226,7 +228,8 @@ Everything below is a `TODO` placeholder today. Sections with nothing published 
 
 **Site**
 
-- [ ] Photos for the remaining team members (add to `Pictures/`, then `npm run deploy:frontend`) and LinkedIn/GitHub links (Admin → Team)
+- [x] Photos for every team member (new ones: upload in Admin → Team, or add to `Pictures/`)
+- [ ] LinkedIn/GitHub links (Admin → Team)
 - [ ] Co-Lead for Social Media, Marketing & Outreach (shown as an open position until decided)
 - [ ] GitHub org link in `content/site.ts` (hidden until set)
 - [ ] Group contact email in `content/site.ts` (`contactEmail`)

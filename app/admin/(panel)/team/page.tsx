@@ -13,7 +13,7 @@ export default async function TeamAdmin() {
   const groups = [{ key: "LEADERSHIP", name: "Leadership" }, ...teams];
   return (
     <>
-      <AdminHeader title="Team" description="Changes appear on /team within a minute." />
+      <AdminHeader title="Team" description="Saved changes appear on the public team page within about 5 minutes." />
       <Panel title="Add a member" className="mb-6"><MemberForm /></Panel>
       <div className="space-y-6">
         {groups.map((g) => {
@@ -26,7 +26,7 @@ export default async function TeamAdmin() {
                   <details key={m.id} className="rounded-xl border border-line p-3">
                     <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2">
                       <span className="font-medium">{m.vacant ? "Open position" : m.name} <span className="text-sm font-normal text-muted">· {tierLabels[m.tier as Tier]}</span></span>
-                      <span className="text-xs text-muted">{m.photo ? "photo ✓" : !m.vacant && teamPhotoFor(m.name) ? "photo ✓ (Pictures folder)" : "no photo"}</span>
+                      <span className="text-xs text-muted">{m.photo ? (m.photo.startsWith("data:") ? "photo ✓ (uploaded)" : "photo ✓") : !m.vacant && teamPhotoFor(m.name) ? "photo ✓ (Pictures folder)" : "no photo"}</span>
                     </summary>
                     <div className="mt-4"><MemberForm m={m} /></div>
                     <ActionButton size="sm" variant="ghost" className="mt-2" confirm={`Remove ${m.name}?`} action={deleteTeamMemberAction.bind(null, m.id)}>Remove</ActionButton>

@@ -11,6 +11,7 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
+import { contentVersion, fetchSnapshot } from "./content-version.mjs";
 
 const ROOT = process.cwd();
 const API_BASE = (process.env.FRONTEND_API_BASE ?? "https://awssbg-sjbit.onrender.com").replace(/\/$/, "");
@@ -44,14 +45,20 @@ symlinkSync(path.join(ROOT, "node_modules"), path.join(WORK, "node_modules"), "j
 // Fetch the public content once (the free Render plan can take up to a minute to wake up).
 const SNAPSHOT = path.join(WORK, ".snapshot.json");
 let snapshotEnv = {};
+let version = null;
 try {
   console.log("Fetching content from the backend (can take up to a minute if it is asleep)…");
-  const res = await fetch(`${API_BASE}/api/public/snapshot`, { signal: AbortSignal.timeout(75_000) });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  writeFileSync(SNAPSHOT, await res.text());
+  const text = await fetchSnapshot(API_BASE);
+  writeFileSync(SNAPSHOT, text);
+  version = contentVersion(text);
   snapshotEnv = { SNAPSHOT_FILE: SNAPSHOT };
-  console.log("  using live content from the backend");
+  console.log(`  using live content from the backend (version ${version})`);
 } catch (e) {
+  // Automatic publishing must never replace the live site with the fallback /content files.
+  if (process.env.REQUIRE_SNAPSHOT === "1") {
+    console.error(`  backend unreachable (${e.message}); stopping (REQUIRE_SNAPSHOT=1)`);
+    process.exit(1);
+  }
   console.warn(`  backend unreachable (${e.message}); using /content files`);
 }
 
@@ -73,4 +80,6 @@ if (res.status !== 0) process.exit(res.status ?? 1);
 rmSync(OUT, { recursive: true, force: true });
 cpSync(path.join(WORK, "out"), OUT, { recursive: true });
 if (!existsSync(path.join(OUT, "index.html"))) throw new Error("Static export has no index.html");
+// Lets the publish workflow tell whether the live site already has the backend's current content.
+if (version) writeFileSync(path.join(OUT, "content-version.txt"), version);
 console.log(`\nStatic site ready in ${path.relative(ROOT, OUT)}/`);
