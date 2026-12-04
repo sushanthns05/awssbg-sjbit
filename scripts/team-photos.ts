@@ -31,6 +31,7 @@ const CROPS: Record<string, [number, number, number, number]> = {
   "Chinmayi L D": [0.27, 0.32, 0.5, 0.375],
   "Kaustubh G": [0.06, 0.02, 0.74, 0.424],
   "Rohan K": [0.155, 0.15, 0.62, 0.35],
+  "Samith V": [0.213, 0.144, 0.55, 0.389],
   "Siri Mirje": [0.267, 0.25, 0.5, 0.375],
 };
 
