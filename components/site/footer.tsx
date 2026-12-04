@@ -1,25 +1,23 @@
 import Link from "next/link";
-import { CalendarDays, MessageCircle } from "lucide-react";
+import { MessageCircle } from "lucide-react";
 import { nav, site } from "@/content/site";
 import { Logo } from "./logo";
 import { DiscordIcon, GithubIcon, InstagramIcon, LinkedinIcon } from "./brand-icons";
-import { MeetupOnly } from "./live-data";
 
 export const socialLinks = [
   { href: site.socials.instagram, label: "Instagram", Icon: InstagramIcon },
   { href: site.socials.linkedin, label: "LinkedIn", Icon: LinkedinIcon },
-  { href: site.socials.meetup, label: "Meetup", Icon: CalendarDays },
   { href: site.socials.github, label: "GitHub", Icon: GithubIcon },
   { href: site.socials.whatsapp, label: "WhatsApp community", Icon: MessageCircle },
   { href: site.socials.discord, label: "Discord", Icon: DiscordIcon },
 ];
 
-/** Social icons. Placeholder (TODO) links are hidden; Meetup only shows while registration is open. */
+/** Social icons. Placeholder (TODO) links are hidden. Meetup is only linked from the registration flow. */
 export function SocialLinks({ className = "" }: { className?: string }) {
   return (
     <ul className={`flex flex-wrap gap-2 ${className}`}>
       {socialLinks.filter((s) => !s.href.includes("TODO")).map(({ href, label, Icon }) => {
-        const item = (
+        return (
         <li key={label}>
           <a
             href={href}
@@ -32,7 +30,6 @@ export function SocialLinks({ className = "" }: { className?: string }) {
           </a>
         </li>
         );
-        return label === "Meetup" ? <MeetupOnly key={label}>{item}</MeetupOnly> : item;
       })}
     </ul>
   );
@@ -73,11 +70,6 @@ export function Footer() {
               </span>
             ))}
           </address>
-          <MeetupOnly>
-            <a href={site.meetupUrl} target="_blank" rel="noopener noreferrer" className="mt-4 inline-block text-sm font-medium text-accent hover:underline">
-              Join us on Meetup →
-            </a>
-          </MeetupOnly>
         </div>
       </div>
       <div className="border-t border-line/70">

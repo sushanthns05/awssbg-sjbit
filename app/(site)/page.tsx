@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, CalendarDays, Clock, Hammer, Globe2, GitBranch, BadgeCheck, Zap, MapPin, Users } from "lucide-react";
+import { ArrowRight, CalendarDays, Clock, Hammer, Globe2, GitBranch, BadgeCheck, Zap, MapPin, Users } from "lucide-react";
 import { HeroCanvas } from "@/components/home/hero-canvas";
 import { Countdown } from "@/components/home/countdown";
 import { Ticker } from "@/components/home/ticker";
@@ -14,7 +14,6 @@ import { focusAreas, hero, pillars } from "@/content/home";
 import { site } from "@/content/site";
 import { featuredEvent, getPublicSnapshot } from "@/lib/public-data";
 import { venueLine } from "@/lib/domain/event";
-import { MeetupOnly } from "@/components/site/live-data";
 import { RegisterButton, SeatsLeftText } from "@/components/events/live-bits";
 import { formatDate, formatTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -210,27 +209,15 @@ export default async function HomePage() {
           <p className="label-mono relative !text-accent">Become a builder</p>
           <h2 className="relative mx-auto mt-4 max-w-3xl text-4xl font-semibold sm:text-6xl">Your first deploy is closer than you think.</h2>
           <p className="relative mx-auto mt-5 max-w-xl text-lg text-muted">
-            <MeetupOnly fallback={`Workshops, hackathons and build nights at ${site.collegeShort}. Registration opens before each event.`}>
-              {`Join our Meetup group to hear about every workshop, hackathon and build night at ${site.collegeShort}.`}
-            </MeetupOnly>
+            {`Workshops, hackathons and build nights at ${site.collegeShort}. Registration opens before each event.`}
           </p>
           <div className="relative mt-9 flex justify-center">
             <Magnetic>
-              <MeetupOnly
-                fallback={
-                  <Button asChild size="lg">
-                    <Link href="/events">
-                      See upcoming events <ArrowRight className="h-4 w-4" />
-                    </Link>
-                  </Button>
-                }
-              >
-                <Button asChild size="lg">
-                  <a href={site.meetupUrl} target="_blank" rel="noopener noreferrer">
-                    Join on Meetup <ArrowUpRight className="h-4 w-4" />
-                  </a>
-                </Button>
-              </MeetupOnly>
+              <Button asChild size="lg">
+                <Link href="/events">
+                  See upcoming events <ArrowRight className="h-4 w-4" />
+                </Link>
+              </Button>
             </Magnetic>
           </div>
         </Reveal>

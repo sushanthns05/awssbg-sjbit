@@ -6,7 +6,6 @@ import { Reveal, Stagger, StaggerItem } from "@/components/motion/reveal";
 import { Button } from "@/components/ui/button";
 import { about } from "@/content/about";
 import { site } from "@/content/site";
-import { MeetupOnly } from "@/components/site/live-data";
 
 export const metadata: Metadata = {
   title: "About",
@@ -63,9 +62,7 @@ export default function AboutPage() {
         </Stagger>
         <Reveal className="mt-12 flex flex-wrap gap-3">
           <Button asChild><Link href="/team">Meet the team <ArrowRight className="h-4 w-4" /></Link></Button>
-          <MeetupOnly fallback={<Button asChild variant="secondary"><Link href="/events">See events</Link></Button>}>
-            <Button asChild variant="secondary"><a href={site.meetupUrl} target="_blank" rel="noopener noreferrer">Join on Meetup</a></Button>
-          </MeetupOnly>
+          <Button asChild variant="secondary"><Link href="/events">See events</Link></Button>
         </Reveal>
         <p className="mt-10 text-xs text-muted">{site.trademarkNote} This group is student-run and is not an official AWS entity.</p>
       </Section>

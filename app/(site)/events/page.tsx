@@ -21,7 +21,7 @@ export default async function EventsPage() {
       <Section>
         <SectionHeading eyebrow="Upcoming" title="Next on the calendar" />
         {upcoming.length === 0 ? (
-          <p className="glass p-10 text-center text-muted">No upcoming events right now. Follow us on Meetup to hear first.</p>
+          <p className="glass p-10 text-center text-muted">No upcoming events right now. Follow us on Instagram or join our WhatsApp community to hear first.</p>
         ) : (
           <div className="space-y-5">
             {upcoming.map((e, i) => {

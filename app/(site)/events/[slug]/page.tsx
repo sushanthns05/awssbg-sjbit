@@ -12,7 +12,6 @@ import { TwoStepRule } from "@/components/events/two-steps";
 import { getPublicSnapshot } from "@/lib/public-data";
 import { eventAgenda, eventTags } from "@/lib/domain/event";
 import { ClosedNotice, RegisterButton } from "@/components/events/live-bits";
-import { MeetupOnly } from "@/components/site/live-data";
 import { apiUrl } from "@/lib/utils";
 import { formatDate, formatTime } from "@/lib/format";
 import { site } from "@/content/site";
@@ -82,11 +81,8 @@ export default async function EventPage({ params }: Props) {
                 <Button asChild variant="secondary" size="sm"><Link href={`/events/${event.slug}/status`}><Search className="h-4 w-4" /> My status</Link></Button>
               </div>
               <p className="text-xs leading-relaxed text-muted">
-                Entry is only for <strong className="text-fg">Confirmed</strong> attendees: apply here <em>and</em> RSVP on{" "}
-                <MeetupOnly fallback="Meetup">
-                  <a className="font-medium text-accent underline-offset-2 hover:underline" href={event.meetupUrl ?? site.meetupUrl} target="_blank" rel="noopener noreferrer">Meetup</a>
-                </MeetupOnly>
-                .
+                Entry is only for <strong className="text-fg">Confirmed</strong> attendees: apply here <em>and</em> RSVP on Meetup (the
+                registration form links you there).
               </p>
             </Reveal>
           )}
