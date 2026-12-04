@@ -1,0 +1,57 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { store } from "@/lib/data";
+import { applyDataUpdates, dataUpdates } from "@/lib/data-updates";
+import { isVolunteeringOpen, setVolunteeringOpen } from "@/lib/services/volunteers";
+import { wipe } from "./helpers";
+
+/** The Social Media team as it was live before the update. */
+async function oldSocialRoster() {
+  const base = { photo: null, linkedin: null, github: null, email: null, team: "SOCIAL" };
+  await store().createTeamMember({ ...base, name: "Siri Mirje", tier: "LEAD", title: "Lead, Social", vacant: false, order: 0 });
+  await store().createTeamMember({ ...base, name: "Open position", tier: "CO_LEAD", title: "Co-Lead, Social", vacant: true, order: 1 });
+  await store().createTeamMember({ ...base, name: "Sumedh", tier: "MEMBER", title: "Member, Social", photo: "/team/sumedh.webp", vacant: false, order: 2 });
+  await store().createTeamMember({ ...base, name: "Vishnu Priya", tier: "MEMBER", title: "Member, Social", vacant: false, order: 3 });
+}
+
+const social = async () =>
+  (await store().listTeam())
+    .filter((m) => m.team === "SOCIAL")
+    .sort((a, b) => a.order - b.order)
+    .map((m) => [m.name, m.tier, m.vacant]);
+
+describe("one-time data updates", () => {
+  beforeEach(async () => {
+    await wipe();
+    if (store().name === "sqlite") {
+      const { prisma } = await import("@/lib/db");
+      await prisma.teamMember.deleteMany();
+    }
+  });
+
+  it("fills the Social Media Co-Lead with Sumedh, adds Roopashree and closes volunteering", async () => {
+    await oldSocialRoster();
+    expect(await isVolunteeringOpen()).toBe(true);
+    expect(await applyDataUpdates()).toEqual(dataUpdates.map((u) => u.id));
+    expect(await social()).toEqual([
+      ["Siri Mirje", "LEAD", false],
+      ["Sumedh", "CO_LEAD", false],
+      ["Vishnu Priya", "MEMBER", false],
+      ["Roopashree", "MEMBER", false],
+    ]);
+    const sumedh = (await store().listTeam()).find((m) => m.name === "Sumedh");
+    expect(sumedh?.title).toBe("Co-Lead, Social Media, Marketing & Outreach");
+    expect(sumedh?.photo).toBe("/team/sumedh.webp");
+    expect(await isVolunteeringOpen()).toBe(false);
+  });
+
+  it("runs each update only once, so later admin changes stick", async () => {
+    await oldSocialRoster();
+    await applyDataUpdates();
+    await setVolunteeringOpen(true, "admin@test.dev");
+    const roopashree = (await store().listTeam()).find((m) => m.name === "Roopashree")!;
+    await store().deleteTeamMember(roopashree.id);
+    expect(await applyDataUpdates()).toEqual([]);
+    expect(await isVolunteeringOpen()).toBe(true);
+    expect((await store().listTeam()).some((m) => m.name === "Roopashree")).toBe(false);
+  });
+});

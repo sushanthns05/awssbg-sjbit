@@ -75,10 +75,13 @@ export type SeedMember = {
   github?: string;
 };
 
-const m = (team: TeamKey, tier: Tier, name: string, vacant = false): SeedMember => {
+/** The role line shown on a member card, e.g. "Co-Lead, Social Media, Marketing & Outreach". */
+export function memberTitle(team: TeamKey, tier: Tier) {
   const teamName = teams.find((t) => t.key === team)?.name ?? "";
-  return { name, team, tier, title: tier === "LEADER" ? "Student Leader, AWS SBG SJBIT" : `${tierLabels[tier]}, ${teamName}`, vacant };
-};
+  return tier === "LEADER" ? "Student Leader, AWS SBG SJBIT" : `${tierLabels[tier]}, ${teamName}`;
+}
+
+const m = (team: TeamKey, tier: Tier, name: string, vacant = false): SeedMember => ({ name, team, tier, title: memberTitle(team, tier), vacant });
 
 export const members: SeedMember[] = [
   {
@@ -110,9 +113,9 @@ export const members: SeedMember[] = [
   m("CREATIVE", "CO_LEAD", "Chaya"),
 
   m("SOCIAL", "LEAD", "Siri Mirje"),
-  m("SOCIAL", "CO_LEAD", "Open position", true), // Co-Lead to be decided (vacant slot). TODO: fill when decided.
-  m("SOCIAL", "MEMBER", "Sumedh"),
+  m("SOCIAL", "CO_LEAD", "Sumedh"),
   m("SOCIAL", "MEMBER", "Vishnu Priya"),
+  m("SOCIAL", "MEMBER", "Roopashree"),
 
   m("OPERATIONS", "LEAD", "Ashish Marpalli"),
   m("OPERATIONS", "CO_LEAD", "Samith V"),

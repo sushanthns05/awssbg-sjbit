@@ -1,7 +1,8 @@
 /**
  * Seeds the Launch Event (with a draft agenda), team roster and projects from /content, plus an optional first admin, into
  * the active store (SQLite locally, Firestore when DATA_BACKEND=firestore).
- * Safe to re-run: existing events/projects (matched by slug) and an existing team are left untouched.
+ * Safe to re-run: existing events/projects (matched by slug) and an existing team are left untouched, apart from the
+ * one-time updates in lib/data-updates.ts, which each run once.
  */
 import bcrypt from "bcryptjs";
 import { launchEvent } from "../content/launch-event";
@@ -102,6 +103,12 @@ async function main() {
       });
     }
     console.log(`  + ${members.length} team members`);
+  }
+
+  // One-time changes to live data (roster changes, switches) that each run once, on the first deploy after they're added.
+  {
+    const { applyDataUpdates } = await import("../lib/data-updates");
+    for (const id of await applyDataUpdates()) console.log(`  ~ data update ${id}`);
   }
 
   for (const [i, p] of projects.entries()) {
