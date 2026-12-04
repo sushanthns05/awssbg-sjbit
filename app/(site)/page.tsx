@@ -12,7 +12,8 @@ import { Counter } from "@/components/motion/counter";
 import { Magnetic } from "@/components/motion/magnetic";
 import { focusAreas, hero, pillars } from "@/content/home";
 import { site } from "@/content/site";
-import { featuredEvent, getPublicSnapshot } from "@/lib/public-data";
+import { agendaFor, featuredEvent, getPublicSnapshot } from "@/lib/public-data";
+import { AgendaTimeline } from "@/components/events/agenda-timeline";
 import { venueLine } from "@/lib/domain/event";
 import { RegisterButton, SeatsLeftText } from "@/components/events/live-bits";
 import { formatDate, formatTime } from "@/lib/format";
@@ -25,6 +26,7 @@ const pillarIcons = { Hammer, Globe2, Github: GitBranch, BadgeCheck, Zap } as co
 export default async function HomePage() {
   const snapshot = await getPublicSnapshot();
   const event = featuredEvent(snapshot);
+  const agenda = event ? agendaFor(snapshot, event.id) : [];
   const team = snapshot.team;
   const members = team.filter((m) => !m.vacant).length;
   const eventsCount = snapshot.events.length;
@@ -93,6 +95,26 @@ export default async function HomePage() {
       </section>
 
       <Ticker items={focusAreas} />
+
+      {/* ---------------- Agenda (only once slots are published) ---------------- */}
+      {event && agenda.length > 0 && (
+        <Section id="agenda" className="scroll-mt-24 pb-0 sm:pb-0">
+          <div className="grid gap-10 lg:grid-cols-[1fr_1.6fr]">
+            <div>
+              <SectionHeading eyebrow={`${event.title} · agenda`} title="The afternoon at a glance" className="mb-6" />
+              <p className="text-muted">
+                {formatDate(event.startsAt)}, {formatTime(event.startsAt)} – {formatTime(event.endsAt)} IST.
+              </p>
+              <Button asChild variant="secondary" className="mt-6">
+                <Link href={`/events/${event.slug}#agenda`}>
+                  Full agenda <ArrowRight className="h-4 w-4" />
+                </Link>
+              </Button>
+            </div>
+            <AgendaTimeline items={agenda} timezone={event.timezone} compact speakerPage={`/events/${event.slug}`} />
+          </div>
+        </Section>
+      )}
 
       {/* ---------------- Stats ---------------- */}
       <section className="container py-16" aria-label="Community in numbers">

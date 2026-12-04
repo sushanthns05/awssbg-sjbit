@@ -9,8 +9,9 @@ import { Badge } from "@/components/ui/badge";
 import { Countdown } from "@/components/home/countdown";
 import { LiveSeats } from "@/components/events/live-seats";
 import { TwoStepRule } from "@/components/events/two-steps";
-import { getPublicSnapshot } from "@/lib/public-data";
-import { eventAgenda, eventTags } from "@/lib/domain/event";
+import { agendaFor, getPublicSnapshot } from "@/lib/public-data";
+import { AgendaTimeline } from "@/components/events/agenda-timeline";
+import { eventTags } from "@/lib/domain/event";
 import { ClosedNotice, RegisterButton } from "@/components/events/live-bits";
 import { apiUrl } from "@/lib/utils";
 import { formatDate, formatTime } from "@/lib/format";
@@ -33,9 +34,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function EventPage({ params }: Props) {
-  const event = await findEvent((await params).slug);
+  const snapshot = await getPublicSnapshot();
+  const { slug } = await params;
+  const event = snapshot.events.find((e) => e.slug === slug);
   if (!event) notFound();
-  const agenda = eventAgenda(event);
+  const agenda = agendaFor(snapshot, event.id);
   const venueDetail = event.venueDetail && !event.venueDetail.startsWith("TODO") ? event.venueDetail : null;
   const upcoming = event.endsAt > new Date();
 
@@ -96,27 +99,27 @@ export default async function EventPage({ params }: Props) {
         </Section>
       )}
 
-      <Section className="grid gap-12 lg:grid-cols-[1fr_1.2fr]">
-        <Reveal>
+      <Section className={agenda.length > 0 ? "pb-0 sm:pb-0" : undefined}>
+        <Reveal className="max-w-3xl">
           <h2 className="text-2xl font-semibold">About this event</h2>
           <p className="mt-4 whitespace-pre-line text-lg leading-relaxed text-muted">{event.description}</p>
         </Reveal>
-        {agenda.length > 0 && (
-          <Reveal delay={0.05}>
-            <h2 className="text-2xl font-semibold">Agenda</h2>
-            <ol className="relative mt-6 space-y-6 border-l border-line pl-8">
-              {agenda.map((a, i) => (
-                <li key={i} className="relative">
-                  <span className="absolute -left-[39px] top-1 h-3.5 w-3.5 rounded-full border-2 border-brand bg-bg" aria-hidden />
-                  <p className="font-mono text-sm text-accent">{a.time}</p>
-                  <p className="mt-1 font-semibold">{a.title}</p>
-                  {a.detail && !a.detail.startsWith("TODO") && <p className="mt-1 text-sm text-muted">{a.detail}</p>}
-                </li>
-              ))}
-            </ol>
-          </Reveal>
-        )}
       </Section>
+
+      {agenda.length > 0 && (
+        <Section id="agenda" className="scroll-mt-24">
+          <div className="grid gap-10 lg:grid-cols-[1fr_2fr]">
+            <div>
+              <p className="label-mono !text-accent">Agenda</p>
+              <h2 className="mt-3 text-3xl font-semibold sm:text-4xl">How the afternoon runs</h2>
+              <p className="mt-3 text-muted">
+                {formatTime(event.startsAt)} – {formatTime(event.endsAt)} IST. Times may shift slightly on the day.
+              </p>
+            </div>
+            <AgendaTimeline items={agenda} timezone={event.timezone} />
+          </div>
+        </Section>
+      )}
     </>
   );
 }

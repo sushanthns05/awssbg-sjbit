@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { readFileSync } from "node:fs";
-import type { Event, Project, TeamMember } from "@prisma/client";
+import type { AgendaItem, Event, Faq, Project, Speaker, TeamMember } from "@prisma/client";
 import { store } from "@/lib/data";
 import { registrationState } from "@/lib/domain/event";
 import { launchEvent } from "@/content/launch-event";
@@ -8,6 +8,9 @@ import { otherEvents } from "@/content/events";
 import { members } from "@/content/team";
 import { projects as contentProjects } from "@/content/projects";
 import { withTeamPhotos } from "@/lib/team-photos";
+import { faqSeeds } from "@/content/faq";
+import { sortAgenda } from "@/lib/domain/agenda";
+import type { AgendaView } from "@/components/events/agenda-timeline";
 
 /**
  * Everything the public pages render. On the full server (Render) it comes straight from the
@@ -15,7 +18,20 @@ import { withTeamPhotos } from "@/lib/team-photos";
  * and saves it to SNAPSHOT_FILE; if the backend couldn't be reached, /content is used instead. Live values (seats, registration window, Meetup
  * links) are refreshed in the browser from /api/public/live either way.
  */
-export type PublicSnapshot = { events: Event[]; team: TeamMember[]; projects: Project[]; showMeetup: boolean };
+export type PublicSnapshot = {
+  events: Event[];
+  team: TeamMember[];
+  projects: Project[];
+  /** Published agenda items of published events, in timeline order. */
+  agenda: AgendaItem[];
+  /** Published speakers, by `order`. */
+  speakers: Speaker[];
+  /** Published FAQs, by category and `order`. */
+  faqs: Faq[];
+  showMeetup: boolean;
+};
+
+const byOrder = <T extends { order: number; createdAt: Date }>(list: T[]) => [...list].sort((a, b) => a.order - b.order || +a.createdAt - +b.createdAt);
 
 export const IS_STATIC_EXPORT = process.env.NEXT_PUBLIC_STATIC_EXPORT === "1";
 
@@ -24,11 +40,27 @@ export function computeShowMeetup(events: Event[], now = new Date()) {
 }
 
 export async function snapshotFromDb(): Promise<PublicSnapshot> {
-  const [events, team, projects] = await Promise.all([store().listEvents({ publishedOnly: true }), store().listTeam(), store().listProjects()]);
-  return { events, team, projects, showMeetup: computeShowMeetup(events) };
+  const [events, team, projects, agenda, speakers, faqs] = await Promise.all([
+    store().listEvents({ publishedOnly: true }),
+    store().listTeam(),
+    store().listProjects(),
+    store().listRecords("agenda"),
+    store().listRecords("speakers"),
+    store().listRecords("faqs"),
+  ]);
+  const eventIds = new Set(events.map((e) => e.id));
+  return {
+    events,
+    team,
+    projects,
+    agenda: sortAgenda(agenda.filter((a) => a.published && eventIds.has(a.eventId))),
+    speakers: byOrder(speakers.filter((s) => s.published)),
+    faqs: byOrder(faqs.filter((f) => f.published)),
+    showMeetup: computeShowMeetup(events),
+  };
 }
 
-const DATE_KEYS = ["startsAt", "endsAt", "registrationOpensAt", "registrationClosesAt", "createdAt", "updatedAt"] as const;
+const DATE_KEYS = ["startsAt", "endsAt", "startTime", "endTime", "registrationOpensAt", "registrationClosesAt", "createdAt", "updatedAt"] as const;
 function revive<T extends Record<string, unknown>>(o: T): T {
   const out: Record<string, unknown> = { ...o };
   for (const k of DATE_KEYS) if (typeof out[k] === "string") out[k] = new Date(out[k] as string);
@@ -37,7 +69,16 @@ function revive<T extends Record<string, unknown>>(o: T): T {
 
 function snapshotFromFile(file: string): PublicSnapshot {
   const d = JSON.parse(readFileSync(file, "utf8")) as PublicSnapshot;
-  return { events: d.events.map(revive), team: d.team.map(revive), projects: d.projects.map(revive), showMeetup: d.showMeetup };
+  // Older backends don't send agenda/speakers/faqs yet; treat them as empty.
+  return {
+    events: d.events.map(revive),
+    team: d.team.map(revive),
+    projects: d.projects.map(revive),
+    agenda: (d.agenda ?? []).map(revive),
+    speakers: (d.speakers ?? []).map(revive),
+    faqs: (d.faqs ?? []).map(revive),
+    showMeetup: d.showMeetup,
+  };
 }
 
 function snapshotFromContent(): PublicSnapshot {
@@ -112,7 +153,12 @@ function snapshotFromContent(): PublicSnapshot {
     createdAt: epoch,
     updatedAt: epoch,
   }));
-  return { events, team, projects, showMeetup: computeShowMeetup(events) };
+  // Agenda and speakers are seeded unpublished, so there is nothing to show without the backend.
+  // FAQs whose answers still need confirming (TODO) stay hidden.
+  const faqs: Faq[] = faqSeeds
+    .filter((f) => !/TODO/.test(f.question + f.answer))
+    .map((f, i) => ({ id: `faq-${i}`, question: f.question, answer: f.answer, category: f.category, order: i, published: true, createdAt: epoch, updatedAt: epoch }));
+  return { events, team, projects, agenda: [], speakers: [], faqs, showMeetup: computeShowMeetup(events) };
 }
 
 export const getPublicSnapshot = cache(async (): Promise<PublicSnapshot> => {
@@ -134,4 +180,24 @@ export function splitEvents(s: PublicSnapshot, now = new Date()) {
     upcoming: s.events.filter((e) => e.endsAt > now).sort((a, b) => +a.startsAt - +b.startsAt),
     past: s.events.filter((e) => e.endsAt <= now).sort((a, b) => +b.startsAt - +a.startsAt),
   };
+}
+
+/** Agenda of one event as plain values for the client timeline, with its linked speakers. */
+export function agendaFor(s: PublicSnapshot, eventId: string): AgendaView[] {
+  const speakers = new Map(s.speakers.map((sp) => [sp.id, sp]));
+  return s.agenda
+    .filter((a) => a.eventId === eventId)
+    .map((a) => {
+      const sp = a.speakerId ? speakers.get(a.speakerId) : undefined;
+      return {
+        id: a.id,
+        start: a.startTime.toISOString(),
+        end: a.endTime.toISOString(),
+        title: a.title,
+        description: a.description,
+        type: a.type,
+        location: a.location,
+        speaker: sp ? { id: sp.id, name: sp.name, organization: sp.organization } : null,
+      };
+    });
 }

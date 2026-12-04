@@ -7,7 +7,8 @@ import { requireAdmin } from "@/lib/auth";
 import { AppError } from "@/lib/errors";
 import { isStatus, type Status } from "@/lib/domain/status";
 import { fromIstInputValue } from "@/lib/format";
-import { eventSchema, eventSettingsSchema, projectSchema, teamMemberSchema } from "@/lib/validation";
+import { agendaItemSchema, eventSchema, eventSettingsSchema, projectSchema, teamMemberSchema } from "@/lib/validation";
+import * as agendaService from "@/lib/services/agenda";
 import {
   bulkApproveFirstN,
   bulkChange,
@@ -167,14 +168,6 @@ export async function eventSettingsAction(eventId: string, fd: FormData) {
 }
 
 function parseEventForm(fd: FormData) {
-  const agenda = str(fd, "agenda")
-    .split("\n")
-    .map((l) => l.trim())
-    .filter(Boolean)
-    .map((l) => {
-      const [time = "", title = "", detail] = l.split("|").map((s) => s.trim());
-      return { time, title, ...(detail ? { detail } : {}) };
-    });
   const startsAt = fromIstInputValue(str(fd, "startsAt"));
   const endsAt = fromIstInputValue(str(fd, "endsAt"));
   if (!startsAt || !endsAt || endsAt <= startsAt) throw new AppError("VALIDATION", "Enter a start and an end time (end after start)");
@@ -189,7 +182,6 @@ function parseEventForm(fd: FormData) {
     venueDetail: str(fd, "venueDetail"),
     meetupUrl: str(fd, "meetupUrl"),
     tags: str(fd, "tags"),
-    agenda,
     featured: bool(fd, "featured"),
     published: bool(fd, "published"),
     hasRegistration: bool(fd, "hasRegistration"),
@@ -200,7 +192,9 @@ export async function saveEventAction(id: string | null, fd: FormData) {
   return run(async () => {
     const admin = await requireAdmin("SUPERADMIN");
     const d = parseEventForm(fd);
-    const data = { ...d, venueDetail: d.venueDetail ?? null, tags: JSON.stringify(d.tags), agenda: JSON.stringify(d.agenda) };
+    const { agenda: _legacy, ...rest } = d;
+    void _legacy;
+    const data = { ...rest, venueDetail: d.venueDetail ?? null, tags: JSON.stringify(d.tags) };
     const saved = id ? await events.updateEvent(id, data) : await events.createEvent(data);
     await audit(admin.email, id ? "event.update" : "event.create", "Event", saved.id, { slug: saved.slug });
     return { id: saved.id };
@@ -315,4 +309,48 @@ export async function setAdminActiveAction(email: string, active: boolean) {
     await store().setAdminActive(email, active);
     await audit(admin.email, active ? "admin.activate" : "admin.deactivate", "AdminUser", email);
   }, active ? "Account activated" : "Account deactivated");
+}
+
+/* --------------------------------- Agenda -------------------------------- */
+
+function parseAgendaForm(fd: FormData) {
+  return agendaItemSchema.parse({
+    eventId: str(fd, "eventId"),
+    start: str(fd, "start"),
+    end: str(fd, "end"),
+    title: str(fd, "title"),
+    description: str(fd, "description"),
+    type: str(fd, "type"),
+    speakerId: str(fd, "speakerId"),
+    location: str(fd, "location"),
+    published: bool(fd, "published"),
+  });
+}
+
+export async function saveAgendaItemAction(id: string | null, fd: FormData) {
+  return run(async () => {
+    const admin = await requireAdmin("SUPERADMIN");
+    await agendaService.saveAgendaItem(id, parseAgendaForm(fd), admin.email);
+  }, "Agenda item saved");
+}
+
+export async function deleteAgendaItemAction(id: string) {
+  return run(async () => {
+    const admin = await requireAdmin("SUPERADMIN");
+    await agendaService.deleteAgendaItem(z.string().max(64).parse(id), admin.email);
+  }, "Agenda item removed");
+}
+
+export async function moveAgendaItemAction(id: string, direction: "up" | "down") {
+  return run(async () => {
+    const admin = await requireAdmin("SUPERADMIN");
+    await agendaService.moveAgendaItem(z.string().max(64).parse(id), z.enum(["up", "down"]).parse(direction), admin.email);
+  }, "Agenda reordered");
+}
+
+export async function setAgendaPublishedAction(id: string, published: boolean) {
+  return run(async () => {
+    const admin = await requireAdmin("SUPERADMIN");
+    await agendaService.setAgendaPublished(z.string().max(64).parse(id), z.boolean().parse(published), admin.email);
+  }, published ? "Published" : "Moved to drafts");
 }

@@ -179,3 +179,93 @@ model RateLimitHit {
   @@id([key, windowEnd])
   @@index([windowEnd])
 }
+
+// ---------------------------------------------------------------------------
+// Launch-event content and volunteers (agenda, speakers, FAQ, volunteer applications)
+// ---------------------------------------------------------------------------
+
+/** One slot on an event's timeline. Times are absolute; the admin enters them in IST. */
+model AgendaItem {
+  id          String   @id @default(cuid())
+  eventId     String
+  startTime   DateTime
+  endTime     DateTime
+  title       String
+  description String?
+  type        String // CHECK_IN | TALK | WORKSHOP | BREAK | NETWORKING | QA (lib/domain/agenda.ts)
+  speakerId   String?
+  location    String?
+  order       Int      @default(0)
+  published   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([eventId, startTime])
+}
+
+model Speaker {
+  id           String   @id @default(cuid())
+  name         String
+  role         String
+  organization String?
+  photo        String? // small WebP data URL (uploaded in the admin) or a /public path
+  bio          String?
+  talkTitle    String?
+  tags         String   @default("[]") // JSON string[]
+  linkedin     String?
+  github       String?
+  featured     Boolean  @default(false) // keynote: larger card
+  order        Int      @default(0)
+  published    Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Faq {
+  id        String   @id @default(cuid())
+  question  String
+  answer    String
+  category  String // EVENT | REGISTRATION | VOLUNTEERING
+  order     Int      @default(0)
+  published Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model VolunteerApplication {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  phone        String
+  usn          String
+  college      String
+  branch       String
+  year         String
+  team         String // TECHNICAL | CORPORATE | CREATIVES
+  subRole      String?
+  availability String // YES | NO | PARTLY (on event day)
+  skills       String?
+  link         String? // portfolio / LinkedIn / GitHub
+  reason       String
+  consentAt    DateTime
+  status       String   @default("NEW") // NEW | SHORTLISTED | ACCEPTED | REJECTED
+  notes        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([createdAt])
+}
+
+/** Simple named counters, e.g. visits per utm_source. */
+model Counter {
+  key       String   @id
+  count     Int      @default(0)
+  updatedAt DateTime @updatedAt
+}
+
+/** Site-wide switches set from Admin → Site settings. */
+model SiteSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}

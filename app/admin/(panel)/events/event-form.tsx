@@ -6,11 +6,9 @@ import { ActionForm, Check, Input } from "@/components/admin/form-shell";
 import { saveEventAction } from "../../actions";
 import { toIstInputValue } from "@/lib/format";
 import { parseJson } from "@/lib/utils";
-import type { AgendaItem } from "@/lib/domain/event";
 
 export function EventForm({ event }: { event?: Event }) {
   const router = useRouter();
-  const agenda = event ? parseJson<AgendaItem[]>(event.agenda, []).map((a) => [a.time, a.title, a.detail].filter(Boolean).join(" | ")).join("\n") : "";
   return (
     <ActionForm
       action={saveEventAction.bind(null, event?.id ?? null)}
@@ -37,11 +35,13 @@ export function EventForm({ event }: { event?: Event }) {
         <Input label="Meetup event URL" name="meetupUrl" type="url" defaultValue={event?.meetupUrl ?? ""} />
         <Input label="Tags" name="tags" defaultValue={parseJson<string[]>(event?.tags, []).join(", ")} hint="Comma separated" />
       </div>
-      <label className="block text-sm">
-        <span className="font-medium">Agenda</span>
-        <textarea name="agenda" defaultValue={agenda} rows={6} className="field mt-1 font-mono text-xs" placeholder="1:30 PM | Check-in | Show your QR ticket" />
-        <span className="mt-1 block text-xs text-muted">One item per line: time | title | optional detail</span>
-      </label>
+      <p className="text-sm text-muted">
+        The agenda is edited in{" "}
+        <a href={event ? `/admin/agenda?event=${event.id}` : "/admin/agenda"} className="text-accent underline">
+          Admin → Agenda
+        </a>
+        .
+      </p>
       <div className="flex flex-wrap gap-6">
         <Check name="published" label="Published" defaultChecked={event?.published ?? true} />
         <Check name="featured" label="Featured on home page" defaultChecked={event?.featured} />

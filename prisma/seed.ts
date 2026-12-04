@@ -1,5 +1,5 @@
 /**
- * Seeds the Launch Event, team roster and projects from /content, plus an optional first admin, into
+ * Seeds the Launch Event (with a draft agenda), team roster and projects from /content, plus an optional first admin, into
  * the active store (SQLite locally, Firestore when DATA_BACKEND=firestore).
  * Safe to re-run: existing events/projects (matched by slug) and an existing team are left untouched.
  */
@@ -8,6 +8,7 @@ import { launchEvent } from "../content/launch-event";
 import { otherEvents } from "../content/events";
 import { members } from "../content/team";
 import { projects } from "../content/projects";
+import { launchAgendaSkeleton } from "../content/agenda";
 
 try {
   process.loadEnvFile(".env");
@@ -50,6 +51,14 @@ async function main() {
       reminderHours: launchEvent.reminderHours,
     });
     console.log(`  + event ${launchEvent.slug}`);
+  }
+
+  // Draft agenda skeleton (TODO titles, unpublished) for the launch event, only while it has no agenda.
+  const launch = await db.getEventBySlug(launchEvent.slug);
+  if (launch) {
+    const { seedAgendaSkeleton } = await import("../lib/services/agenda");
+    const n = await seedAgendaSkeleton(launch.id, launchAgendaSkeleton);
+    if (n) console.log(`  + ${n} draft agenda items`);
   }
 
   for (const e of otherEvents) {

@@ -12,7 +12,7 @@ import { AppError } from "@/lib/errors";
 import { canTakeSeat, categoryKeys, planTransition, seatFullMessage } from "@/lib/domain/transition";
 import { seatDelta, type Status } from "@/lib/domain/status";
 import { EVENT_DEFAULTS } from "./defaults";
-import type { AdminUser, AuditLog, ContactMessage, DataStore, Event, Project, Registration, RegistrationWithEvent, TeamMember } from "./types";
+import type { AdminUser, AuditLog, ContactMessage, DataStore, Event, Project, RecordKind, Registration, RegistrationWithEvent, TeamMember, VolunteerApplication } from "./types";
 
 /* ------------------------------------------------------------------ */
 /* Connection                                                          */
@@ -415,6 +415,74 @@ export const firestoreStore: DataStore = {
   },
   async touchAdminLogin(email) {
     await col("admins").doc(email).update({ lastLoginAt: new Date() });
+  },
+
+  /* ---------------- Simple records ---------------- */
+
+  async listRecords(kind) {
+    return (await col(kind).get()).docs.map((d) => fromDoc(d)) as never;
+  },
+  findRecord: (kind, id) => getOne(col(kind).doc(id)) as never,
+  async createRecord(kind, data) {
+    const ref = col(kind).doc();
+    const now = new Date();
+    const rec = { ...data, createdAt: now, updatedAt: now };
+    await ref.set(rec);
+    return { id: ref.id, ...rec } as never;
+  },
+  async updateRecord(kind, id, data) {
+    const ref = col(kind).doc(id);
+    if (!(await ref.get()).exists) throw new AppError("NOT_FOUND", "Not found");
+    await ref.update({ ...data, updatedAt: new Date() });
+    return (await getOne(ref)) as never;
+  },
+  async deleteRecord(kind: RecordKind, id) {
+    const ref = col(kind).doc(id);
+    if (kind === "volunteers") {
+      // Also free the email so the person can apply again.
+      await runTx(async (t) => {
+        const s = await t.get(ref);
+        if (!s.exists) throw new AppError("NOT_FOUND", "Not found");
+        t.delete(keys().doc(keyId("volunteer-email", String(s.get("email")))));
+        t.delete(ref);
+      });
+      return;
+    }
+    if (!(await ref.get()).exists) throw new AppError("NOT_FOUND", "Not found");
+    await ref.delete();
+  },
+  async countRecords(kind) {
+    return (await col(kind).count().get()).data().count;
+  },
+  async createVolunteer(data) {
+    const ref = col("volunteers").doc();
+    const key = keys().doc(keyId("volunteer-email", data.email));
+    const now = new Date();
+    const rec = { ...data, createdAt: now, updatedAt: now };
+    await runTx(async (t) => {
+      if ((await t.get(key)).exists) throw new AppError("DUPLICATE", "You've already applied with this email. We'll be in touch.");
+      t.create(key, { kind: "volunteer-email", ref: ref.id });
+      t.create(ref, rec);
+    });
+    return { id: ref.id, ...rec } as VolunteerApplication;
+  },
+
+  /* ---------------- Counters & settings ---------------- */
+
+  async incrementCounter(key) {
+    await col("counters").doc(keyId(key)).set({ key, count: FieldValue.increment(1), updatedAt: new Date() }, { merge: true });
+  },
+  async listCounters() {
+    return (await col("counters").get()).docs
+      .map((d) => ({ key: String(d.get("key")), count: Number(d.get("count") ?? 0) }))
+      .sort((a, b) => a.key.localeCompare(b.key));
+  },
+  async getSetting(key) {
+    const s = await col("settings").doc(keyId(key)).get();
+    return s.exists ? String(s.get("value")) : null;
+  },
+  async setSetting(key, value) {
+    await col("settings").doc(keyId(key)).set({ key, value, updatedAt: new Date() });
   },
 
   /* ---------------- Rate limiting ---------------- */

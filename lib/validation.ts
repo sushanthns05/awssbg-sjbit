@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { projectTags } from "@/content/projects";
+import { FAQ_CATEGORIES } from "@/content/faq";
+import { AGENDA_TYPES } from "@/lib/domain/agenda";
 
 /** Trim and strip control characters (keeps newlines and tabs for free text). */
 const clean = (v: string) => v.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim();
@@ -166,7 +168,8 @@ export const eventSchema = z.object({
   venueDetail: optionalText(200),
   meetupUrl: urlOrEmpty,
   tags: list.pipe(z.array(z.string().max(30)).max(10)),
-  agenda: z.array(agendaItem).max(30),
+  /** Legacy free-text agenda; the timeline now lives in AgendaItem (Admin → Agenda). */
+  agenda: z.array(agendaItem).max(30).optional(),
   featured: z.boolean(),
   published: z.boolean(),
   hasRegistration: z.boolean(),
@@ -189,3 +192,84 @@ export const eventSettingsSchema = z
     message: "Opening time must be before closing time",
     path: ["registrationClosesAt"],
   });
+
+/* ------------------------- Launch-event content ------------------------- */
+
+const hhmm = z.string().transform(clean).pipe(z.string().regex(/^([01]?\d|2[0-3]):[0-5]\d$/, "Use 24-hour HH:MM, e.g. 13:30"));
+const optionalId = z
+  .string()
+  .optional()
+  .transform((v) => (v ? clean(v) : ""))
+  .pipe(z.string().max(64))
+  .transform((v) => v || null);
+
+export const agendaItemSchema = z.object({
+  eventId: z.string().min(1).max(64),
+  start: hhmm,
+  end: hhmm,
+  title: text(2, 120),
+  description: optionalText(600),
+  type: z.enum(AGENDA_TYPES),
+  speakerId: optionalId,
+  location: optionalText(120),
+  published: z.boolean(),
+});
+export type AgendaItemData = z.output<typeof agendaItemSchema>;
+
+export const speakerSchema = z.object({
+  name: text(2, 100),
+  role: text(2, 120),
+  organization: optionalText(120),
+  bio: optionalText(1200),
+  talkTitle: optionalText(160),
+  tags: list.pipe(z.array(z.string().max(30)).max(8)),
+  linkedin: urlOrEmpty,
+  github: urlOrEmpty,
+  featured: z.boolean(),
+  published: z.boolean(),
+  order: z.coerce.number().int().min(0).max(999),
+});
+export type SpeakerData = z.output<typeof speakerSchema>;
+
+export const faqSchema = z.object({
+  question: text(5, 200),
+  answer: text(5, 2000),
+  category: z.enum(FAQ_CATEGORIES),
+  order: z.coerce.number().int().min(0).max(999),
+  published: z.boolean(),
+});
+export type FaqData = z.output<typeof faqSchema>;
+
+export const VOLUNTEER_TEAMS = ["TECHNICAL", "CORPORATE", "CREATIVES"] as const;
+export const VOLUNTEER_TEAM_LABELS: Record<(typeof VOLUNTEER_TEAMS)[number], string> = { TECHNICAL: "Technical", CORPORATE: "Corporate", CREATIVES: "Creatives" };
+export const AVAILABILITY = ["YES", "PARTLY", "NO"] as const;
+export const AVAILABILITY_LABELS: Record<(typeof AVAILABILITY)[number], string> = { YES: "Yes, the whole event", PARTLY: "Partly", NO: "No" };
+export const VOLUNTEER_STATUSES = ["NEW", "SHORTLISTED", "ACCEPTED", "REJECTED"] as const;
+export type VolunteerStatus = (typeof VOLUNTEER_STATUSES)[number];
+
+export const volunteerSchema = z.object({
+  name: text(2, 100),
+  email: z.string().transform((v) => clean(v).toLowerCase()).pipe(z.string().email("Enter a valid email").max(254)),
+  phone: z
+    .string()
+    .transform((v) => clean(v).replace(/[\s-]/g, ""))
+    .pipe(z.string().regex(/^\+?\d{10,14}$/, "Enter a valid phone/WhatsApp number")),
+  usn: z
+    .string()
+    .transform((v) => clean(v).toUpperCase().replace(/\s/g, ""))
+    .pipe(z.string().min(1, "Enter your USN").min(6, "Enter your full USN").max(15).regex(/^[0-9A-Z]*$/, "USN should only contain letters and numbers")),
+  college: text(2, 150),
+  branch: text(2, 100),
+  year: z.enum(YEARS, { errorMap: () => ({ message: "Choose your year" }) }),
+  team: z.enum(VOLUNTEER_TEAMS, { errorMap: () => ({ message: "Choose a team" }) }),
+  subRole: optionalText(80),
+  availability: z.enum(AVAILABILITY, { errorMap: () => ({ message: "Tell us if you're free on the day" }) }),
+  skills: optionalText(400),
+  link: urlOrEmpty,
+  reason: text(20, 600),
+  consent: z.literal(true, { errorMap: () => ({ message: "You must agree to continue" }) }),
+  /** Honeypot: real users never see or fill this. */
+  website: z.string().max(200).optional(),
+});
+export type VolunteerFormInput = z.input<typeof volunteerSchema>;
+export type VolunteerFormData = z.output<typeof volunteerSchema>;

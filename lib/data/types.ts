@@ -1,11 +1,11 @@
-import type { AdminUser, AuditLog, ContactMessage, Event, Project, Registration, TeamMember } from "@prisma/client";
+import type { AdminUser, AgendaItem, AuditLog, ContactMessage, Event, Faq, Project, Registration, Speaker, TeamMember, VolunteerApplication } from "@prisma/client";
 import type { Status } from "@/lib/domain/status";
 
 /**
  * Domain record types. They mirror the Prisma models so the SQLite (local) and Firestore
  * (production) stores return exactly the same shapes.
  */
-export type { AdminUser, AuditLog, ContactMessage, Event, Project, Registration, TeamMember };
+export type { AdminUser, AgendaItem, AuditLog, ContactMessage, Event, Faq, Project, Registration, Speaker, TeamMember, VolunteerApplication };
 export type RegistrationWithEvent = Registration & { event: Event };
 
 type Auto = "id" | "createdAt" | "updatedAt";
@@ -39,6 +39,12 @@ export type ProjectInput = Omit<Project, Auto>;
 export type AuditInput = Omit<AuditLog, "id" | "createdAt">;
 
 export type TransitionResult = { before: Status; reg: RegistrationWithEvent };
+
+/** Simple content records handled by the generic record methods below. */
+export type RecordKinds = { agenda: AgendaItem; speakers: Speaker; faqs: Faq; volunteers: VolunteerApplication };
+export type RecordKind = keyof RecordKinds;
+export type RecordInput<K extends RecordKind> = Omit<RecordKinds[K], Auto>;
+export type VolunteerInput = RecordInput<"volunteers">;
 
 /**
  * Everything the app stores. Two implementations: Prisma/SQLite (local dev + tests) and Firestore
@@ -110,6 +116,22 @@ export interface DataStore {
   upsertAdmin(data: { email: string; name: string; passwordHash: string }, opts?: { createOnly?: boolean }): Promise<void>;
   setAdminActive(email: string, active: boolean): Promise<void>;
   touchAdminLogin(email: string): Promise<void>;
+
+  // Simple records (agenda items, speakers, FAQs, volunteer applications). Unsorted; services sort.
+  listRecords<K extends RecordKind>(kind: K): Promise<RecordKinds[K][]>;
+  findRecord<K extends RecordKind>(kind: K, id: string): Promise<RecordKinds[K] | null>;
+  createRecord<K extends Exclude<RecordKind, "volunteers">>(kind: K, data: RecordInput<K>): Promise<RecordKinds[K]>;
+  updateRecord<K extends RecordKind>(kind: K, id: string, data: Partial<RecordInput<K>>): Promise<RecordKinds[K]>;
+  deleteRecord(kind: RecordKind, id: string): Promise<void>;
+  countRecords(kind: RecordKind): Promise<number>;
+  /** Creates a volunteer application. Throws AppError("DUPLICATE") if this email has already applied. */
+  createVolunteer(data: VolunteerInput): Promise<VolunteerApplication>;
+
+  // Counters and site settings
+  incrementCounter(key: string): Promise<void>;
+  listCounters(): Promise<{ key: string; count: number }[]>;
+  getSetting(key: string): Promise<string | null>;
+  setSetting(key: string, value: string): Promise<void>;
 
   /** Increments a fixed-window rate-limit counter and returns the new count. */
   hitRateLimit(key: string, windowEnd: Date): Promise<number>;

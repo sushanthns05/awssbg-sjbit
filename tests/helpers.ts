@@ -17,6 +17,12 @@ export async function wipe() {
   await prisma.registration.deleteMany();
   await prisma.auditLog.deleteMany();
   await prisma.rateLimitHit.deleteMany();
+  await prisma.agendaItem.deleteMany();
+  await prisma.speaker.deleteMany();
+  await prisma.faq.deleteMany();
+  await prisma.volunteerApplication.deleteMany();
+  await prisma.counter.deleteMany();
+  await prisma.siteSetting.deleteMany();
   await prisma.event.deleteMany();
 }
 

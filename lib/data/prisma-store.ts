@@ -3,7 +3,19 @@ import { prisma } from "@/lib/db";
 import { AppError, isUniqueViolation } from "@/lib/errors";
 import { categoryKeys, planTransition, seatFullMessage } from "@/lib/domain/transition";
 import { seatDelta, type Status } from "@/lib/domain/status";
-import type { DataStore, RegistrationWithEvent } from "./types";
+import type { DataStore, RecordKind, RegistrationWithEvent } from "./types";
+
+/** Minimal shape shared by the Prisma delegates used for simple records. */
+type Delegate = {
+  findMany(args?: object): Promise<unknown[]>;
+  findUnique(args: object): Promise<unknown>;
+  create(args: object): Promise<unknown>;
+  update(args: object): Promise<unknown>;
+  delete(args: object): Promise<unknown>;
+  count(args?: object): Promise<number>;
+};
+const delegate = (kind: RecordKind): Delegate =>
+  ({ agenda: prisma.agendaItem, speakers: prisma.speaker, faqs: prisma.faq, volunteers: prisma.volunteerApplication })[kind] as unknown as Delegate;
 
 const TX_OPTS = { maxWait: 15_000, timeout: 20_000 } as const;
 /** Lock/serialization errors that are safe to retry (SQLite busy, tx timeouts). */
@@ -182,6 +194,48 @@ export const prismaStore: DataStore = {
   },
   async touchAdminLogin(email) {
     await prisma.adminUser.update({ where: { email }, data: { lastLoginAt: new Date() } });
+  },
+
+  /* ---------------- Simple records ---------------- */
+
+  listRecords: (kind) => delegate(kind).findMany({ orderBy: { createdAt: "asc" } }) as never,
+  findRecord: (kind, id) => delegate(kind).findUnique({ where: { id } }) as never,
+  createRecord: (kind, data) => delegate(kind).create({ data }) as never,
+  async updateRecord(kind, id, data) {
+    try {
+      return (await delegate(kind).update({ where: { id }, data })) as never;
+    } catch (e) {
+      if ((e as { code?: string }).code === "P2025") throw new AppError("NOT_FOUND", "Not found");
+      throw e;
+    }
+  },
+  async deleteRecord(kind, id) {
+    try {
+      await delegate(kind).delete({ where: { id } });
+    } catch (e) {
+      if ((e as { code?: string }).code === "P2025") throw new AppError("NOT_FOUND", "Not found");
+      throw e;
+    }
+  },
+  countRecords: (kind) => delegate(kind).count(),
+  async createVolunteer(data) {
+    try {
+      return await prisma.volunteerApplication.create({ data });
+    } catch (e) {
+      if (isUniqueViolation(e)) throw new AppError("DUPLICATE", "You've already applied with this email. We'll be in touch.");
+      throw e;
+    }
+  },
+
+  async incrementCounter(key) {
+    await prisma.counter.upsert({ where: { key }, create: { key, count: 1 }, update: { count: { increment: 1 } } });
+  },
+  listCounters: () => prisma.counter.findMany({ select: { key: true, count: true }, orderBy: { key: "asc" } }),
+  async getSetting(key) {
+    return (await prisma.siteSetting.findUnique({ where: { key } }))?.value ?? null;
+  },
+  async setSetting(key, value) {
+    await prisma.siteSetting.upsert({ where: { key }, create: { key, value }, update: { value } });
   },
 
   async hitRateLimit(key, windowEnd) {
