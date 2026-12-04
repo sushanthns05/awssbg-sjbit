@@ -7,7 +7,8 @@ import { requireAdmin } from "@/lib/auth";
 import { AppError } from "@/lib/errors";
 import { isStatus, type Status } from "@/lib/domain/status";
 import { fromIstInputValue } from "@/lib/format";
-import { agendaItemSchema, eventSchema, eventSettingsSchema, faqSchema, projectSchema, speakerSchema, teamMemberSchema } from "@/lib/validation";
+import { agendaItemSchema, eventSchema, eventSettingsSchema, faqSchema, projectSchema, speakerSchema, teamMemberSchema, VOLUNTEER_STATUSES } from "@/lib/validation";
+import * as volunteerService from "@/lib/services/volunteers";
 import * as faqService from "@/lib/services/faq";
 import * as agendaService from "@/lib/services/agenda";
 import * as speakerService from "@/lib/services/speakers";
@@ -422,4 +423,23 @@ export async function deleteFaqAction(id: string) {
     const admin = await requireAdmin("SUPERADMIN");
     await faqService.deleteFaq(z.string().max(64).parse(id), admin.email);
   }, "FAQ removed");
+}
+
+/* ------------------------------- Volunteers ------------------------------ */
+
+export async function setVolunteeringOpenAction(open: boolean) {
+  return run(async () => {
+    const admin = await requireAdmin("SUPERADMIN");
+    await volunteerService.setVolunteeringOpen(z.boolean().parse(open), admin.email);
+  }, open ? "Volunteer applications are open" : "Volunteer applications are closed");
+}
+
+export async function updateVolunteerAction(id: string, fd: FormData) {
+  return run(async () => {
+    const admin = await requireAdmin("SUPERADMIN");
+    const d = z
+      .object({ status: z.enum(VOLUNTEER_STATUSES), notes: z.string().max(2000).transform((v) => v.trim() || null) })
+      .parse({ status: str(fd, "status"), notes: str(fd, "notes") });
+    await volunteerService.updateVolunteer(z.string().max(64).parse(id), d, admin.email);
+  }, "Saved");
 }

@@ -20,6 +20,10 @@ export default function PrivacyPage() {
               When you register for an event: your name, email, phone/WhatsApp number, USN, college, department, year of study,
               how you heard about us, AWS experience, interests, your Meetup name or email, and any accessibility or dietary needs you choose to share.
               When you use the contact form: your name, email and message.
+              When you apply to volunteer: your name, email, phone, USN, college, branch, year, preferred team and role, availability,
+              skills, an optional link and why you want to volunteer.
+              When you open the site from one of our tagged links or posters, we count the visit by its source (for example
+              &ldquo;qr&rdquo;); nothing personal is stored for that.
             </p>
           </div>
           <div>
@@ -29,6 +33,7 @@ export default function PrivacyPage() {
               <li>To match your application with your Meetup RSVP (required for entry).</li>
               <li>To email you about your application status, your ticket and event changes.</li>
               <li>To check you in at the venue and keep the event safe.</li>
+              <li>To review volunteer applications and contact applicants about them.</li>
               <li>To understand, in aggregate, who our events reach (for example, by college and year).</li>
             </ul>
           </div>

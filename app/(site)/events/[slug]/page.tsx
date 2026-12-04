@@ -13,6 +13,7 @@ import { agendaFor, calendarFor, faqsFor, getPublicSnapshot, speakersFor } from 
 import { AddToCalendar } from "@/components/events/add-to-calendar";
 import { FaqList } from "@/components/site/faq-list";
 import { registrationQr } from "@/lib/promo-qr";
+import { VolunteerCta } from "@/components/site/volunteer-cta";
 import { SpeakersGrid } from "@/components/events/speakers-grid";
 import { AgendaTimeline } from "@/components/events/agenda-timeline";
 import { eventTags } from "@/lib/domain/event";
@@ -158,6 +159,12 @@ export default async function EventPage({ params }: Props) {
             <FaqList faqs={faqs} />
           </div>
         </Section>
+      )}
+
+      {upcoming && (
+        <section className="container pb-20 sm:pb-28" aria-label="Volunteer">
+          <VolunteerCta title={`Help run ${event.title}`} />
+        </section>
       )}
     </>
   );

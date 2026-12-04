@@ -6,12 +6,9 @@ import { listAllForEvent } from "@/lib/repo/registrations";
 import { audit } from "@/lib/repo/audit";
 import { parseJson } from "@/lib/utils";
 import type { Status } from "@/lib/domain/status";
+import { csvCell } from "@/lib/csv";
 
-const cell = (v: unknown) => {
-  let s = v == null ? "" : v instanceof Date ? v.toISOString() : String(v);
-  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; // neutralise spreadsheet formula injection
-  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
+const cell = csvCell;
 
 const TYPES: Record<string, { statuses?: Status[]; label: string }> = {
   all: { label: "applicants" },

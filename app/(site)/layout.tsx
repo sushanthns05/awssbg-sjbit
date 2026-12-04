@@ -13,6 +13,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
   const snapshot = await getPublicSnapshot();
   const initial: LiveData = {
     showMeetup: snapshot.showMeetup,
+    volunteerOpen: snapshot.volunteerOpen,
     events: Object.fromEntries(snapshot.events.filter((e) => e.hasRegistration).map((e) => [e.slug, publicSeatInfo(e)])),
   };
   return (

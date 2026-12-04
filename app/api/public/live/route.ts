@@ -3,6 +3,7 @@ import { store } from "@/lib/data";
 import { publicSeatInfo } from "@/lib/domain/event";
 import { computeShowMeetup } from "@/lib/public-data";
 import { withCors } from "@/lib/http";
+import { isVolunteeringOpen } from "@/lib/services/volunteers";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +11,7 @@ export const dynamic = "force-dynamic";
 const TTL_MS = 10_000;
 let cache: { at: number; body: unknown } | null = null;
 
-/** Values that change minute to minute: seats left, registration state, Meetup link visibility. */
+/** Values that change minute to minute: seats left, registration state, Meetup link visibility, volunteer applications open. */
 export async function GET(req: NextRequest) {
   if (!cache || Date.now() - cache.at > TTL_MS) {
     const now = new Date();
@@ -19,6 +20,7 @@ export async function GET(req: NextRequest) {
       at: Date.now(),
       body: {
         showMeetup: computeShowMeetup(events),
+        volunteerOpen: await isVolunteeringOpen(),
         events: Object.fromEntries(events.filter((e) => e.hasRegistration).map((e) => [e.slug, publicSeatInfo(e)])),
       },
     };

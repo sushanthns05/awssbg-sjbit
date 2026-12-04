@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { PageHero, Section } from "@/components/ui/section";
 import { TeamSections } from "@/components/site/team-sections";
+import { VolunteerCta } from "@/components/site/volunteer-cta";
 import { getPublicSnapshot } from "@/lib/public-data";
 
 export const metadata: Metadata = { title: "Team", description: "Meet the students who run AWS SBG SJBIT." };
@@ -18,6 +19,7 @@ export default async function TeamPage() {
       />
       <Section className="pt-10 sm:pt-14">
         <TeamSections members={all} />
+        <VolunteerCta className="mt-16" title="Not on the team yet?" lead="Help out at our events as a volunteer: Technical, Corporate or Creatives." />
       </Section>
     </>
   );

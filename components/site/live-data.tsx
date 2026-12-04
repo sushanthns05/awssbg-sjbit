@@ -5,9 +5,9 @@ import type { RegistrationState } from "@/lib/domain/event";
 import { apiUrl } from "@/lib/utils";
 
 export type SeatInfo = { capacity: number; seatsLeft: number; state: RegistrationState };
-export type LiveData = { showMeetup: boolean; events: Record<string, SeatInfo> };
+export type LiveData = { showMeetup: boolean; volunteerOpen: boolean; events: Record<string, SeatInfo> };
 
-const Ctx = createContext<LiveData>({ showMeetup: false, events: {} });
+const Ctx = createContext<LiveData>({ showMeetup: false, volunteerOpen: true, events: {} });
 
 /**
  * Holds values that change minute to minute. Pages render with the server/build-time values, then
@@ -20,7 +20,7 @@ export function LiveProvider({ initial, children }: { initial: LiveData; childre
     const load = () =>
       fetch(apiUrl("/api/public/live"), { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
-        .then((d: LiveData | null) => alive && d && setData(d))
+        .then((d: Partial<LiveData> | null) => alive && d && setData((prev) => ({ ...prev, ...d })))
         .catch(() => undefined);
     load();
     const id = setInterval(load, 30_000);

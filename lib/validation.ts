@@ -248,7 +248,7 @@ export const VOLUNTEER_STATUSES = ["NEW", "SHORTLISTED", "ACCEPTED", "REJECTED"]
 export type VolunteerStatus = (typeof VOLUNTEER_STATUSES)[number];
 
 export const volunteerSchema = z.object({
-  name: text(2, 100),
+  name: z.string().transform(clean).pipe(z.string().min(2, "Enter your name").max(100)),
   email: z.string().transform((v) => clean(v).toLowerCase()).pipe(z.string().email("Enter a valid email").max(254)),
   phone: z
     .string()
@@ -258,15 +258,15 @@ export const volunteerSchema = z.object({
     .string()
     .transform((v) => clean(v).toUpperCase().replace(/\s/g, ""))
     .pipe(z.string().min(1, "Enter your USN").min(6, "Enter your full USN").max(15).regex(/^[0-9A-Z]*$/, "USN should only contain letters and numbers")),
-  college: text(2, 150),
-  branch: text(2, 100),
+  college: z.string().transform(clean).pipe(z.string().min(2, "Enter your college").max(150)),
+  branch: z.string().transform(clean).pipe(z.string().min(2, "Enter your branch").max(100)),
   year: z.enum(YEARS, { errorMap: () => ({ message: "Choose your year" }) }),
   team: z.enum(VOLUNTEER_TEAMS, { errorMap: () => ({ message: "Choose a team" }) }),
   subRole: optionalText(80),
   availability: z.enum(AVAILABILITY, { errorMap: () => ({ message: "Tell us if you're free on the day" }) }),
   skills: optionalText(400),
   link: urlOrEmpty,
-  reason: text(20, 600),
+  reason: z.string().transform(clean).pipe(z.string().min(20, "Tell us a bit more (at least 20 characters)").max(600, "Keep it under 600 characters")),
   consent: z.literal(true, { errorMap: () => ({ message: "You must agree to continue" }) }),
   /** Honeypot: real users never see or fill this. */
   website: z.string().max(200).optional(),

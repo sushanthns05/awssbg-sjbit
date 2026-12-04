@@ -15,6 +15,7 @@ import { site } from "@/content/site";
 import { agendaFor, calendarFor, faqsFor, featuredEvent, getPublicSnapshot, speakersFor } from "@/lib/public-data";
 import { AddToCalendar } from "@/components/events/add-to-calendar";
 import { FaqList } from "@/components/site/faq-list";
+import { VolunteerCta } from "@/components/site/volunteer-cta";
 import { SpeakersGrid } from "@/components/events/speakers-grid";
 import { AgendaTimeline } from "@/components/events/agenda-timeline";
 import { venueLine } from "@/lib/domain/event";
@@ -254,6 +255,11 @@ export default async function HomePage() {
           </div>
         </Section>
       )}
+
+      {/* ---------------- Volunteer (while applications are open) ---------------- */}
+      <section className="container pb-20 sm:pb-28" aria-label="Volunteer">
+        <VolunteerCta />
+      </section>
 
       {/* ---------------- CTA ---------------- */}
       <Section className="pt-0 sm:pt-0">
