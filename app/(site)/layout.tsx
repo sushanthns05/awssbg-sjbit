@@ -1,6 +1,7 @@
 import { Header } from "@/components/site/header";
 import { Footer } from "@/components/site/footer";
 import { CursorEffects } from "@/components/site/cursor-effects";
+import { UtmTracker } from "@/components/site/utm-tracker";
 import { LiveProvider, type LiveData } from "@/components/site/live-data";
 import { getPublicSnapshot } from "@/lib/public-data";
 import { publicSeatInfo } from "@/lib/domain/event";
@@ -19,12 +20,17 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-full focus:bg-brand focus:px-4 focus:py-2 focus:text-ink">
         Skip to content
       </a>
-      <Header />
+      <div className="print:hidden">
+        <Header />
+      </div>
       <main id="main" className="relative">
         {children}
       </main>
-      <Footer />
-      <CursorEffects />
+      <div className="print:hidden">
+        <Footer />
+        <CursorEffects />
+      </div>
+      <UtmTracker />
     </LiveProvider>
   );
 }

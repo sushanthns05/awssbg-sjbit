@@ -107,3 +107,16 @@
     @apply border-red-500 focus:ring-red-500/30;
   }
 }
+
+/* Printing (e.g. the Registration QR poster): plain white A4 pages. */
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+  html,
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+}

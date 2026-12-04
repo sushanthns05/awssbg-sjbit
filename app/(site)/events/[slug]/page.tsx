@@ -12,6 +12,7 @@ import { TwoStepRule } from "@/components/events/two-steps";
 import { agendaFor, calendarFor, faqsFor, getPublicSnapshot, speakersFor } from "@/lib/public-data";
 import { AddToCalendar } from "@/components/events/add-to-calendar";
 import { FaqList } from "@/components/site/faq-list";
+import { registrationQr } from "@/lib/promo-qr";
 import { SpeakersGrid } from "@/components/events/speakers-grid";
 import { AgendaTimeline } from "@/components/events/agenda-timeline";
 import { eventTags } from "@/lib/domain/event";
@@ -45,6 +46,7 @@ export default async function EventPage({ params }: Props) {
   const faqs = event.hasRegistration ? faqsFor(snapshot, ["EVENT", "REGISTRATION"]) : [];
   const venueDetail = event.venueDetail && !event.venueDetail.startsWith("TODO") ? event.venueDetail : null;
   const upcoming = event.endsAt > new Date();
+  const qr = event.hasRegistration && upcoming ? await registrationQr(event.slug, "event_page") : null;
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -88,6 +90,15 @@ export default async function EventPage({ params }: Props) {
                 <AddToCalendar {...calendarFor(event)} size="sm" />
                 <Button asChild variant="secondary" size="sm"><Link href={`/events/${event.slug}/status`}><Search className="h-4 w-4" /> My status</Link></Button>
               </div>
+              {qr && (
+                <div className="hidden items-center gap-4 rounded-xl border border-line p-3 lg:flex">
+                  <div className="w-24 shrink-0 overflow-hidden rounded-lg" role="img" aria-label="Registration QR code" dangerouslySetInnerHTML={{ __html: qr.svg }} />
+                  <p className="text-xs leading-relaxed text-muted">
+                    <span className="block font-medium text-fg">Registration QR</span>
+                    On a laptop? Scan to open the form on your phone.
+                  </p>
+                </div>
+              )}
               <p className="text-xs leading-relaxed text-muted">
                 Entry is only for <strong className="text-fg">Confirmed</strong> attendees: apply here <em>and</em> RSVP on Meetup (the
                 registration form links you there).

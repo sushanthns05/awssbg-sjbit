@@ -18,6 +18,10 @@ export default async function EditEvent({ params }: { params: Promise<{ id: stri
     <>
       <AdminHeader title={event.title}>
         <Button asChild variant="secondary" size="sm"><Link href={`/events/${event.slug}`} target="_blank">View public page</Link></Button>
+        {event.hasRegistration && (
+          <Button asChild variant="secondary" size="sm"><Link href={`/events/${event.slug}/qr`} target="_blank">Download promo QR</Link></Button>
+        )}
+        <Button asChild variant="secondary" size="sm"><Link href={`/admin/agenda?event=${event.id}`}>Agenda</Link></Button>
         <ActionButton size="sm" variant="danger" confirm="Delete this event? Only possible when it has no registrations." action={deleteEventAction.bind(null, event.id)}>Delete</ActionButton>
       </AdminHeader>
       {event.hasRegistration && (

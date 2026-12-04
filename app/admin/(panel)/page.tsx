@@ -14,6 +14,8 @@ import { NewMessages } from "@/components/admin/new-messages";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { reconcileSeatsAction, runJobsAction } from "../actions";
+import { utmStats } from "@/lib/services/tracking";
+import { QrCode } from "lucide-react";
 
 export default async function Overview({ searchParams }: { searchParams: Promise<{ event?: string; denied?: string }> }) {
   const admin = await requireAdminPage();
@@ -28,7 +30,8 @@ export default async function Overview({ searchParams }: { searchParams: Promise
       </>
     );
   }
-  const s = await registrationStats(event.id);
+  const [s, utm] = await Promise.all([registrationStats(event.id), utmStats()]);
+  const qrVisits = utm.sources.find((x) => x.source === "qr");
   const n = (k: keyof typeof s.byStatus) => s.byStatus[k] ?? 0;
   const total = Object.values(s.byStatus).reduce((a, b) => a + (b ?? 0), 0);
 
@@ -65,6 +68,28 @@ export default async function Overview({ searchParams }: { searchParams: Promise
           </ul>
         </Panel>
       </div>
+
+      <Panel title="Registration QR" className="mt-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p className="text-3xl font-semibold">{qrVisits?.count ?? 0}</p>
+            <p className="text-sm text-muted">
+              visits from the promo QR (utm_source=qr)
+              {qrVisits && qrVisits.media.length > 0 && <> · {qrVisits.media.map((m) => `${m.medium}: ${m.count}`).join(", ")}</>}
+            </p>
+            {utm.sources.length > (qrVisits ? 1 : 0) && (
+              <p className="mt-1 text-xs text-muted">
+                All tagged visits: {utm.total} ({utm.sources.map((x) => `${x.source}: ${x.count}`).join(", ")})
+              </p>
+            )}
+          </div>
+          <Button asChild variant="secondary" size="sm">
+            <a href={`/events/${event.slug}/qr`} target="_blank" rel="noopener noreferrer">
+              <QrCode className="h-4 w-4" /> Download promo QR
+            </a>
+          </Button>
+        </div>
+      </Panel>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <Panel title="By college"><BarList label="Applications by college" data={s.byCollege} /></Panel>
