@@ -28,6 +28,7 @@ const IMAGE = /\.(jpe?g|png|webp|avif|heic|heif|tiff?)$/i;
  */
 const CROPS: Record<string, [number, number, number, number]> = {
   "Chandhan K": [0.044, 0.32, 0.91, 0.405],
+  "Kaustubh G": [0.06, 0.02, 0.74, 0.424],
   "Rohan K": [0.155, 0.15, 0.62, 0.35],
   "Siri Mirje": [0.267, 0.25, 0.5, 0.375],
 };
