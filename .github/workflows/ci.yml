@@ -10,7 +10,13 @@ jobs:
       DATABASE_URL: file:./ci.db?connection_limit=1
       NEXTAUTH_SECRET: ci-only-secret
     steps:
-      - uses: actions/checkout@v4
+      # This repository uses SHA-256 commit IDs, which actions/checkout can't fetch; plain git can.
+      - name: Check out
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://github.com/${{ github.repository }}"
+          git fetch -q --depth 1 origin "${{ github.event_name == 'pull_request' && github.ref || github.sha }}"
+          git checkout -q FETCH_HEAD
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -27,7 +33,13 @@ jobs:
     # The same test suite against the Firestore emulator (production uses Firestore).
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      # This repository uses SHA-256 commit IDs, which actions/checkout can't fetch; plain git can.
+      - name: Check out
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://github.com/${{ github.repository }}"
+          git fetch -q --depth 1 origin "${{ github.event_name == 'pull_request' && github.ref || github.sha }}"
+          git checkout -q FETCH_HEAD
       - uses: actions/setup-node@v4
         with:
           node-version: 22
