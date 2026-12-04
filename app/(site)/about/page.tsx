@@ -24,9 +24,9 @@ export default function AboutPage() {
       <Section>
         <Stagger className="grid gap-4 md:grid-cols-3">
           {[
-            { icon: Target, title: "Mission", body: about.mission },
+            { icon: Telescope, title: "Our vision", body: about.vision },
+            { icon: Target, title: "Our mission", body: about.mission },
             { icon: Users2, title: "What we do", body: about.whatWeDo },
-            { icon: Telescope, title: "Vision", body: about.vision },
           ].map(({ icon: Icon, title, body }) => (
             <StaggerItem key={title} className="glass glow-hover p-7">
               <Icon className="h-6 w-6 text-accent" />
@@ -35,6 +35,11 @@ export default function AboutPage() {
             </StaggerItem>
           ))}
         </Stagger>
+        <Reveal>
+          <p className="mt-10 text-center font-mono text-sm font-semibold uppercase tracking-[0.3em] text-accent sm:text-base">
+            {about.motto.map((w) => `${w}.`).join(" ")}
+          </p>
+        </Reveal>
       </Section>
 
       <Section className="pt-0 sm:pt-0">
