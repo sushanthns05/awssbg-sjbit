@@ -67,6 +67,10 @@ function matchMember(fileName: string) {
   if (sameCore.length === 1) return sameCore[0];
   const close = people.filter((m) => distance(norm(m.name), norm(fileName)) <= 1);
   if (close.length === 1) return close[0];
+  // A file named with the first part of the name only ("Lekhana" for "Lekhana R Gowda"), when that fits one person.
+  const f = norm(fileName);
+  const extends_ = f.length >= 4 ? people.filter((m) => norm(m.name).startsWith(f)) : [];
+  if (extends_.length === 1) return extends_[0];
   return undefined;
 }
 
