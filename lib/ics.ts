@@ -32,8 +32,33 @@ function fold(line: string) {
   return out.join("\r\n");
 }
 
-export function buildIcs(e: Pick<Event, "id" | "slug" | "title" | "description" | "startsAt" | "endsAt" | "venue" | "venueDetail" | "timezone">, url: string, now = new Date()) {
-  const location = [e.venueDetail && !e.venueDetail.startsWith("TODO") ? e.venueDetail : null, e.venue].filter(Boolean).join(", ");
+export type CalendarEvent = Pick<Event, "id" | "title" | "description" | "startsAt" | "endsAt" | "venue" | "venueDetail" | "timezone">;
+
+/** "Hall, Venue", leaving out a hall that is still TODO. */
+export const calendarLocation = (e: Pick<Event, "venue" | "venueDetail">) =>
+  [e.venueDetail && !e.venueDetail.startsWith("TODO") ? e.venueDetail : null, e.venue].filter(Boolean).join(", ");
+
+/** Description used by both the .ics file and the Google Calendar link; ends with the event page URL. */
+export const calendarDetails = (e: Pick<Event, "description">, url: string) =>
+  `${e.description}\n\nOnly CONFIRMED attendees may enter. Bring your QR ticket.\n${url}`;
+
+const alarm = (trigger: string, text: string) => ["BEGIN:VALARM", `TRIGGER:${trigger}`, "ACTION:DISPLAY", `DESCRIPTION:${escapeText(text)}`, "END:VALARM"];
+
+/** "Add to Google Calendar" link with the same title, times, place and details as the .ics file. */
+export function googleCalendarUrl(e: Omit<CalendarEvent, "id">, url: string) {
+  const q = new URLSearchParams({
+    action: "TEMPLATE",
+    text: e.title,
+    dates: `${icsUtc(e.startsAt)}/${icsUtc(e.endsAt)}`,
+    ctz: e.timezone || "Asia/Kolkata",
+    details: calendarDetails(e, url),
+    location: calendarLocation(e),
+  });
+  return `https://calendar.google.com/calendar/render?${q.toString()}`;
+}
+
+/** iCalendar file (Apple Calendar, Outlook, …) with reminders 1 day and 1 hour before. */
+export function buildIcs(e: CalendarEvent, url: string, now = new Date()) {
   const tz = e.timezone || "Asia/Kolkata";
   const lines = [
     "BEGIN:VCALENDAR",
@@ -51,14 +76,11 @@ export function buildIcs(e: Pick<Event, "id" | "slug" | "title" | "description" 
     tz === "Asia/Kolkata" ? `DTSTART;TZID=Asia/Kolkata:${icsLocal(e.startsAt, tz)}` : `DTSTART:${icsUtc(e.startsAt)}`,
     tz === "Asia/Kolkata" ? `DTEND;TZID=Asia/Kolkata:${icsLocal(e.endsAt, tz)}` : `DTEND:${icsUtc(e.endsAt)}`,
     `SUMMARY:${escapeText(e.title)}`,
-    `DESCRIPTION:${escapeText(`${e.description}\n\nOnly CONFIRMED attendees may enter. Bring your QR ticket.\n${url}`)}`,
-    `LOCATION:${escapeText(location)}`,
+    `DESCRIPTION:${escapeText(calendarDetails(e, url))}`,
+    `LOCATION:${escapeText(calendarLocation(e))}`,
     `URL:${url}`,
-    "BEGIN:VALARM",
-    "TRIGGER:-PT2H",
-    "ACTION:DISPLAY",
-    `DESCRIPTION:${escapeText(e.title)} starts in 2 hours`,
-    "END:VALARM",
+    ...alarm("-P1D", `${e.title} is tomorrow`),
+    ...alarm("-PT1H", `${e.title} starts in 1 hour`),
     "END:VEVENT",
     "END:VCALENDAR",
   ];

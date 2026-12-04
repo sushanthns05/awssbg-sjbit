@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarDays, CalendarPlus, Clock, MapPin, Search } from "lucide-react";
+import { CalendarDays, Clock, MapPin, Search } from "lucide-react";
 import { Section } from "@/components/ui/section";
 import { Reveal } from "@/components/motion/reveal";
 import { Button } from "@/components/ui/button";
@@ -9,13 +9,13 @@ import { Badge } from "@/components/ui/badge";
 import { Countdown } from "@/components/home/countdown";
 import { LiveSeats } from "@/components/events/live-seats";
 import { TwoStepRule } from "@/components/events/two-steps";
-import { agendaFor, faqsFor, getPublicSnapshot, speakersFor } from "@/lib/public-data";
+import { agendaFor, calendarFor, faqsFor, getPublicSnapshot, speakersFor } from "@/lib/public-data";
+import { AddToCalendar } from "@/components/events/add-to-calendar";
 import { FaqList } from "@/components/site/faq-list";
 import { SpeakersGrid } from "@/components/events/speakers-grid";
 import { AgendaTimeline } from "@/components/events/agenda-timeline";
 import { eventTags } from "@/lib/domain/event";
 import { ClosedNotice, RegisterButton } from "@/components/events/live-bits";
-import { apiUrl } from "@/lib/utils";
 import { formatDate, formatTime } from "@/lib/format";
 import { site } from "@/content/site";
 
@@ -76,6 +76,7 @@ export default async function EventPage({ params }: Props) {
               <li className="flex items-center gap-3"><MapPin className="h-5 w-5 text-accent" />{venueDetail ? `${venueDetail}, ` : ""}{event.venue}{!venueDetail && <span className="text-muted">&nbsp;(hall to be announced)</span>}</li>
             </ul>
             {upcoming && <div className="mt-8"><Countdown target={event.startsAt.toISOString()} endsAt={event.endsAt.toISOString()} /></div>}
+            {upcoming && !event.hasRegistration && <AddToCalendar {...calendarFor(event)} className="mt-8" />}
           </Reveal>
 
           {event.hasRegistration && (
@@ -84,7 +85,7 @@ export default async function EventPage({ params }: Props) {
               <RegisterButton slug={event.slug} size="lg" className="w-full" labels={{ register: "Register — Step 1", waitlist: "Join the waitlist" }} />
               <ClosedNotice slug={event.slug} className="rounded-xl border border-line bg-fg/5 p-4 text-center text-sm font-medium" />
               <div className="grid grid-cols-2 gap-2">
-                <Button asChild variant="secondary" size="sm"><a href={apiUrl(`/api/events/${event.slug}/ics`)}><CalendarPlus className="h-4 w-4" /> Calendar</a></Button>
+                <AddToCalendar {...calendarFor(event)} size="sm" />
                 <Button asChild variant="secondary" size="sm"><Link href={`/events/${event.slug}/status`}><Search className="h-4 w-4" /> My status</Link></Button>
               </div>
               <p className="text-xs leading-relaxed text-muted">

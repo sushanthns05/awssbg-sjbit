@@ -14,7 +14,8 @@ import type { AgendaView } from "@/components/events/agenda-timeline";
 import type { SpeakerView } from "@/components/events/speakers-grid";
 import type { FaqView } from "@/components/site/faq-list";
 import { sortFaqs } from "@/lib/services/faq";
-import { parseJson } from "@/lib/utils";
+import { parseJson, siteUrl } from "@/lib/utils";
+import { buildIcs, googleCalendarUrl } from "@/lib/ics";
 
 /**
  * Everything the public pages render. On the full server (Render) it comes straight from the
@@ -236,4 +237,10 @@ export function faqsFor(s: PublicSnapshot, categories?: string[]): FaqView[] {
   return s.faqs
     .filter((f) => !/TODO/.test(f.question + f.answer) && (!categories || categories.includes(f.category)))
     .map((f) => ({ id: f.id, question: f.question, answer: f.answer, category: f.category }));
+}
+
+/** Props for the "Add to calendar" menu: the .ics text and a Google Calendar link, both pointing at the event page. */
+export function calendarFor(e: Event) {
+  const url = siteUrl(`/events/${e.slug}`);
+  return { ics: buildIcs(e, url), google: googleCalendarUrl(e, url), fileName: `${e.slug}.ics` };
 }

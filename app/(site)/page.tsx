@@ -12,7 +12,8 @@ import { Counter } from "@/components/motion/counter";
 import { Magnetic } from "@/components/motion/magnetic";
 import { focusAreas, hero, pillars } from "@/content/home";
 import { site } from "@/content/site";
-import { agendaFor, faqsFor, featuredEvent, getPublicSnapshot, speakersFor } from "@/lib/public-data";
+import { agendaFor, calendarFor, faqsFor, featuredEvent, getPublicSnapshot, speakersFor } from "@/lib/public-data";
+import { AddToCalendar } from "@/components/events/add-to-calendar";
 import { FaqList } from "@/components/site/faq-list";
 import { SpeakersGrid } from "@/components/events/speakers-grid";
 import { AgendaTimeline } from "@/components/events/agenda-timeline";
@@ -82,6 +83,7 @@ export default async function HomePage() {
                 <Link href="/projects">See What We Build</Link>
               </Button>
             </Magnetic>
+            {event && <AddToCalendar {...calendarFor(event)} size="lg" variant="ghost" />}
           </Reveal>
 
           {event && (
