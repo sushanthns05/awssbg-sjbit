@@ -16,7 +16,7 @@ export default async function TeamPage() {
         title={<>The people <span className="text-gradient">behind the builds</span></>}
         lead="A faculty advisor, a student leader and five teams who plan, build, design and run everything you see here."
       />
-      <Section className="pt-0 sm:pt-0">
+      <Section className="pt-10 sm:pt-14">
         <TeamSections members={all} />
       </Section>
     </>
