@@ -34,6 +34,7 @@ const CROPS: Record<string, [number, number, number, number]> = {
   "Samith V": [0.213, 0.144, 0.55, 0.389],
   "Siri Mirje": [0.267, 0.25, 0.5, 0.375],
   Sumedh: [0.25, 0.1, 0.6, 0.45],
+  "Yogesh R": [0.135, 0.06, 0.78, 0.527],
 };
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z]/g, "");
