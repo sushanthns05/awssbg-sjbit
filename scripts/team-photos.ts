@@ -11,6 +11,7 @@
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { createHash } from "node:crypto";
 import sharp from "sharp";
 import { members } from "../content/team";
 
@@ -102,7 +103,9 @@ async function main() {
       continue;
     }
     if (manifest[name]) console.warn(`  ! two photos for ${name}; using ${file}`);
-    manifest[name] = `/team/${out}`;
+    // The ?v= hash changes when the photo changes, so browsers don't keep showing a cached old photo.
+    const version = createHash("sha1").update(readFileSync(path.join(OUT, out))).digest("hex").slice(0, 8);
+    manifest[name] = `/team/${out}?v=${version}`;
     if (!member) unmatched.push(file);
     console.log(`  ${member ? "✓" : "?"} ${file}  →  ${name}`);
   }
