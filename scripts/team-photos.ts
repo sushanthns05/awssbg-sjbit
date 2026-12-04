@@ -4,7 +4,7 @@
  *
  *   npm run team:photos
  *
- * File names look like "Rohan K[Member, Technical Team].jpeg": the part before "[" is the name.
+ * File names look like "Rohan K[Member, Technical Team].jpeg": the part before "[" (or "(") is the name.
  * Names are matched to content/team.ts loosely (case, spaces, a middle initial or a one-letter
  * spelling difference), so "Chandan K" finds "Chandhan K" and "Siri S Mirje" finds "Siri Mirje".
  * Re-run it whenever photos are added or replaced; `npm run deploy:frontend` runs it for you.
@@ -88,7 +88,8 @@ async function main() {
   const files = readdirSync(SRC).filter((f) => IMAGE.test(f)).sort();
 
   for (const file of files) {
-    const fileName = file.replace(/\[.*$/, "").replace(IMAGE, "").trim();
+    // The role part may be in [ ] or ( ): "Rohan K[Member, …].jpeg" or "Sri Nandhini(Member, …).jpeg".
+    const fileName = file.replace(/[[(].*$/, "").replace(IMAGE, "").trim();
     const member = matchMember(fileName);
     const name = member?.name ?? fileName;
     const out = `${slug(name)}.webp`;
