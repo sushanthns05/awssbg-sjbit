@@ -7,8 +7,9 @@ import { requireAdmin } from "@/lib/auth";
 import { AppError } from "@/lib/errors";
 import { isStatus, type Status } from "@/lib/domain/status";
 import { fromIstInputValue } from "@/lib/format";
-import { agendaItemSchema, eventSchema, eventSettingsSchema, projectSchema, teamMemberSchema } from "@/lib/validation";
+import { agendaItemSchema, eventSchema, eventSettingsSchema, projectSchema, speakerSchema, teamMemberSchema } from "@/lib/validation";
 import * as agendaService from "@/lib/services/agenda";
+import * as speakerService from "@/lib/services/speakers";
 import {
   bulkApproveFirstN,
   bulkChange,
@@ -353,4 +354,41 @@ export async function setAgendaPublishedAction(id: string, published: boolean) {
     const admin = await requireAdmin("SUPERADMIN");
     await agendaService.setAgendaPublished(z.string().max(64).parse(id), z.boolean().parse(published), admin.email);
   }, published ? "Published" : "Moved to drafts");
+}
+
+/* -------------------------------- Speakers ------------------------------- */
+
+export async function saveSpeakerAction(id: string | null, fd: FormData) {
+  return run(async () => {
+    const admin = await requireAdmin("SUPERADMIN");
+    const d = speakerSchema.parse({
+      name: str(fd, "name"),
+      role: str(fd, "role"),
+      organization: str(fd, "organization"),
+      bio: str(fd, "bio"),
+      talkTitle: str(fd, "talkTitle"),
+      tags: str(fd, "tags"),
+      linkedin: str(fd, "linkedin"),
+      github: str(fd, "github"),
+      featured: bool(fd, "featured"),
+      published: bool(fd, "published"),
+      order: str(fd, "order") || 0,
+    });
+    const file = fd.get("photoFile");
+    await speakerService.saveSpeaker(id, d, { file: file instanceof File ? file : null, remove: bool(fd, "removePhoto") }, admin.email);
+  }, "Speaker saved");
+}
+
+export async function setSpeakerPublishedAction(id: string, published: boolean) {
+  return run(async () => {
+    const admin = await requireAdmin("SUPERADMIN");
+    await speakerService.setSpeakerPublished(z.string().max(64).parse(id), z.boolean().parse(published), admin.email);
+  }, published ? "Published" : "Moved to drafts");
+}
+
+export async function deleteSpeakerAction(id: string) {
+  return run(async () => {
+    const admin = await requireAdmin("SUPERADMIN");
+    await speakerService.deleteSpeaker(z.string().max(64).parse(id), admin.email);
+  }, "Speaker removed");
 }

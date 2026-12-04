@@ -12,7 +12,8 @@ import { Counter } from "@/components/motion/counter";
 import { Magnetic } from "@/components/motion/magnetic";
 import { focusAreas, hero, pillars } from "@/content/home";
 import { site } from "@/content/site";
-import { agendaFor, featuredEvent, getPublicSnapshot } from "@/lib/public-data";
+import { agendaFor, featuredEvent, getPublicSnapshot, speakersFor } from "@/lib/public-data";
+import { SpeakersGrid } from "@/components/events/speakers-grid";
 import { AgendaTimeline } from "@/components/events/agenda-timeline";
 import { venueLine } from "@/lib/domain/event";
 import { RegisterButton, SeatsLeftText } from "@/components/events/live-bits";
@@ -27,6 +28,7 @@ export default async function HomePage() {
   const snapshot = await getPublicSnapshot();
   const event = featuredEvent(snapshot);
   const agenda = event ? agendaFor(snapshot, event.id) : [];
+  const speakers = speakersFor(snapshot, event?.id);
   const team = snapshot.team;
   const members = team.filter((m) => !m.vacant).length;
   const eventsCount = snapshot.events.length;
@@ -113,6 +115,14 @@ export default async function HomePage() {
             </div>
             <AgendaTimeline items={agenda} timezone={event.timezone} compact speakerPage={`/events/${event.slug}`} />
           </div>
+        </Section>
+      )}
+
+      {/* ---------------- Speakers (only once someone is published) ---------------- */}
+      {speakers.length > 0 && (
+        <Section id="speakers" className="scroll-mt-24 pb-0 sm:pb-0">
+          <SectionHeading eyebrow="Speakers" title="Who you’ll hear from" className="mb-8" />
+          <SpeakersGrid speakers={speakers} timezone={event?.timezone} agendaHref={event ? `/events/${event.slug}#agenda` : "#agenda"} />
         </Section>
       )}
 

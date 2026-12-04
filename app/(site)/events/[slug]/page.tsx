@@ -9,7 +9,8 @@ import { Badge } from "@/components/ui/badge";
 import { Countdown } from "@/components/home/countdown";
 import { LiveSeats } from "@/components/events/live-seats";
 import { TwoStepRule } from "@/components/events/two-steps";
-import { agendaFor, getPublicSnapshot } from "@/lib/public-data";
+import { agendaFor, getPublicSnapshot, speakersFor } from "@/lib/public-data";
+import { SpeakersGrid } from "@/components/events/speakers-grid";
 import { AgendaTimeline } from "@/components/events/agenda-timeline";
 import { eventTags } from "@/lib/domain/event";
 import { ClosedNotice, RegisterButton } from "@/components/events/live-bits";
@@ -39,6 +40,7 @@ export default async function EventPage({ params }: Props) {
   const event = snapshot.events.find((e) => e.slug === slug);
   if (!event) notFound();
   const agenda = agendaFor(snapshot, event.id);
+  const speakers = speakersFor(snapshot, event.id);
   const venueDetail = event.venueDetail && !event.venueDetail.startsWith("TODO") ? event.venueDetail : null;
   const upcoming = event.endsAt > new Date();
 
@@ -118,6 +120,14 @@ export default async function EventPage({ params }: Props) {
             </div>
             <AgendaTimeline items={agenda} timezone={event.timezone} />
           </div>
+        </Section>
+      )}
+
+      {speakers.length > 0 && (
+        <Section id="speakers" className="scroll-mt-24 pt-0 sm:pt-0">
+          <p className="label-mono !text-accent">Speakers</p>
+          <h2 className="mb-8 mt-3 text-3xl font-semibold sm:text-4xl">Who you&rsquo;ll hear from</h2>
+          <SpeakersGrid speakers={speakers} timezone={event.timezone} agendaHref="#agenda" />
         </Section>
       )}
     </>

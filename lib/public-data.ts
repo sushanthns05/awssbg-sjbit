@@ -11,6 +11,8 @@ import { withTeamPhotos } from "@/lib/team-photos";
 import { faqSeeds } from "@/content/faq";
 import { sortAgenda } from "@/lib/domain/agenda";
 import type { AgendaView } from "@/components/events/agenda-timeline";
+import type { SpeakerView } from "@/components/events/speakers-grid";
+import { parseJson } from "@/lib/utils";
 
 /**
  * Everything the public pages render. On the full server (Render) it comes straight from the
@@ -200,4 +202,29 @@ export function agendaFor(s: PublicSnapshot, eventId: string): AgendaView[] {
         speaker: sp ? { id: sp.id, name: sp.name, organization: sp.organization } : null,
       };
     });
+}
+
+/**
+ * Published speakers as plain values for the client grid. With `eventId`, each speaker carries their
+ * published agenda slot in that event (if any).
+ */
+export function speakersFor(s: PublicSnapshot, eventId?: string): SpeakerView[] {
+  const slots = new Map(s.agenda.filter((a) => a.speakerId && (!eventId || a.eventId === eventId)).map((a) => [a.speakerId!, a]));
+  return s.speakers.map((sp) => {
+    const slot = slots.get(sp.id);
+    return {
+      id: sp.id,
+      name: sp.name,
+      role: sp.role,
+      organization: sp.organization,
+      photo: sp.photo,
+      bio: sp.bio,
+      talkTitle: sp.talkTitle,
+      tags: parseJson<string[]>(sp.tags, []),
+      linkedin: sp.linkedin,
+      github: sp.github,
+      featured: sp.featured,
+      slot: slot ? { start: slot.startTime.toISOString(), end: slot.endTime.toISOString(), title: slot.title } : null,
+    };
+  });
 }

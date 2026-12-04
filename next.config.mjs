@@ -29,6 +29,8 @@ const nextConfig = isStaticExport
   : {
       poweredByHeader: false,
       reactStrictMode: true,
+      // Speaker photo uploads in the admin go through server actions (photos are checked to be ≤ 4 MB).
+      experimental: { serverActions: { bodySizeLimit: "5mb" } },
       async headers() {
         return [
           {

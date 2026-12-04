@@ -9,6 +9,7 @@ import { otherEvents } from "../content/events";
 import { members } from "../content/team";
 import { projects } from "../content/projects";
 import { launchAgendaSkeleton } from "../content/agenda";
+import { speakerSeeds } from "../content/speakers";
 
 try {
   process.loadEnvFile(".env");
@@ -59,6 +60,13 @@ async function main() {
     const { seedAgendaSkeleton } = await import("../lib/services/agenda");
     const n = await seedAgendaSkeleton(launch.id, launchAgendaSkeleton);
     if (n) console.log(`  + ${n} draft agenda items`);
+  }
+
+  // Speakers: two TODO placeholders, unpublished, so the section stays hidden until real ones are added.
+  {
+    const { seedSpeakers } = await import("../lib/services/speakers");
+    const n = await seedSpeakers(speakerSeeds);
+    if (n) console.log(`  + ${n} draft speakers`);
   }
 
   for (const e of otherEvents) {
