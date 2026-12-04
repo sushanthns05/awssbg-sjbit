@@ -24,7 +24,7 @@ npm run db:seed               # Launch Event, team roster, projects, first admin
 npm run dev                   # http://localhost:3000
 ```
 
-Without `RESEND_API_KEY`, emails are printed to the terminal instead of being sent, so the whole flow works offline.
+Without `BREVO_API_KEY` or `RESEND_API_KEY`, emails are printed to the terminal instead of being sent, so the whole flow works offline.
 
 ### Environment variables
 
@@ -40,7 +40,7 @@ Without `RESEND_API_KEY`, emails are printed to the terminal instead of being se
 | `NEXTAUTH_SECRET`, `NEXTAUTH_URL` | Admin session signing and base URL |
 | `ADMIN_EMAILS` | Comma-separated **superadmin** emails. Every other active admin account is a **volunteer** |
 | `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` | First admin account, created by the seed if missing |
-| `RESEND_API_KEY`, `EMAIL_FROM` | Optional transactional email (verify your sending domain in Resend) |
+| `BREVO_API_KEY` or `RESEND_API_KEY`, `EMAIL_FROM` | Transactional email over HTTPS. Brevo is free (300/day) and can send from a verified Gmail address; Resend needs a verified domain. The confirmation email carries the QR ticket as an attachment |
 | `CRON_SECRET` | Protects `/api/cron` (reminders and expiry) |
 
 ### Creating admins
@@ -144,8 +144,9 @@ Browser ──► awssbg-sjbit.web.app        (Firebase Hosting: static public s
    | `ADMIN_EMAILS` | Superadmin emails, comma-separated |
    | `SEED_ADMIN_EMAIL` | The first admin's email (also in `ADMIN_EMAILS`) |
    | `SEED_ADMIN_PASSWORD` | A strong password for that admin (12+ characters) |
-   | `RESEND_API_KEY`, `EMAIL_FROM` | Optional, for real emails ([resend.com](https://resend.com)). Leave empty to skip |
+   | `BREVO_API_KEY`, `EMAIL_FROM` | For real emails (application received, approved, confirmed with QR ticket). See **Email** below. Leave empty to skip |
 3. **Apply**. The build (5–10 min) seeds the Launch Event, team and projects into Firestore (only the first time; later deploys leave them alone) and creates your admin. On every deploy the first admin's password is reset to `SEED_ADMIN_PASSWORD`, so to recover the login, change it on Render and redeploy.
+   **Email (Brevo, free):** sign up at [brevo.com](https://www.brevo.com) with the group's Gmail → **Senders, domains & dedicated IPs → Senders → Add a sender** with that Gmail address and click the link Brevo emails you → **SMTP & API → API keys → Generate a new API key**. On Render set `BREVO_API_KEY` to that key and `EMAIL_FROM` to `AWS SBG SJBIT <that-address@gmail.com>`. Render's free plan blocks SMTP ports, so Gmail SMTP / app passwords will not work there; Brevo's API does. Ask participants to check Spam/Promotions for the first email.
 4. Check `https://awssbg-sjbit.onrender.com/api/public/live` shows JSON, then sign in at **https://awssbg-sjbit.web.app/admin**.
 5. If Render gave a different URL: in **Environment**, set `NEXT_PUBLIC_API_BASE` and `NEXTAUTH_URL` to it and redeploy, then run `FRONTEND_API_BASE=<that URL> npm run deploy:frontend` and update the `/admin` redirect in `firebase.json`.
 

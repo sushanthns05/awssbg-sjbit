@@ -10,7 +10,9 @@ const gradients = [
   "from-cyan-glow/70 to-brand/70",
 ];
 
-export function MemberCard({ m, size = "md", label }: { m: TeamMember; size?: "lg" | "md"; label: string }) {
+/** `label` may be a list to show each part on its own line (e.g. designation, department, college). */
+export function MemberCard({ m, size = "md", label }: { m: TeamMember; size?: "lg" | "md"; label: string | string[] }) {
+  const lines = Array.isArray(label) ? label : [label];
   if (m.vacant) {
     return (
       <div className="flex h-full flex-col items-center justify-center rounded-2xl border-2 border-dashed border-line p-6 text-center">
@@ -18,7 +20,7 @@ export function MemberCard({ m, size = "md", label }: { m: TeamMember; size?: "l
           <UserPlus className="h-6 w-6" />
         </span>
         <p className="mt-4 font-semibold">Open position</p>
-        <p className="mt-1 text-sm text-muted">{label}</p>
+        <p className="mt-1 text-sm text-muted">{lines.join(", ")}</p>
       </div>
     );
   }
@@ -51,7 +53,13 @@ export function MemberCard({ m, size = "md", label }: { m: TeamMember; size?: "l
       </div>
       <div className={cn("text-center", size === "lg" ? "mt-6" : "mt-4")}>
         <h3 className={cn("font-semibold", size === "lg" ? "text-2xl" : "text-base")}>{m.name}</h3>
-        <p className="mt-1 text-sm text-muted">{label}</p>
+        <p className="mt-1 text-sm text-muted">
+          {lines.map((l) => (
+            <span key={l} className="block">
+              {l}
+            </span>
+          ))}
+        </p>
       </div>
     </article>
   );

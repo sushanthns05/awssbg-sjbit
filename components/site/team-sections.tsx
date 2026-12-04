@@ -76,7 +76,7 @@ export function TeamSections({ members }: { members: TeamMember[] }) {
           <Panel>
             <Feature
               eyebrow="Faculty Advisor"
-              card={<MemberCard m={advisorCard} size="lg" label={facultyAdvisor.title} />}
+              card={<MemberCard m={advisorCard} size="lg" label={facultyAdvisor.titleLines} />}
               title="Faculty Advisor, AWS SBG SJBIT"
               text="Advises the AWS Student Builder Group on behalf of SJB Institute of Technology."
             />

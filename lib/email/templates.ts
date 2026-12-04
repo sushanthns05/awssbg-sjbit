@@ -62,12 +62,12 @@ export function renderEmail(kind: EmailKind, r: R): Mail {
       subject = `Application received: ${e.title}`;
       title = "We have your application";
       body =
-        p(`Hi ${name}, thanks for applying to <strong>${esc(e.title)}</strong>. Step 1 of 2 is done.`) +
-        banner("You are not confirmed yet. After a seat is approved for you, you must also RSVP on Meetup (Step 2).") +
+        p(`Hi ${name}, thanks for applying to <strong>${esc(e.title)}</strong>. Your tracking code is <strong style="color:#fff">${esc(r.applicationCode)}</strong>.`) +
+        banner("You are not confirmed yet. The team will review your seat, and we match your Meetup RSVP. Once both are done, your QR ticket comes to this email.") +
         details +
-        p("Tip: RSVP on Meetup now with the same name/email you gave us, so we can match you quickly.") +
+        p(`If you haven't yet, join our Meetup group and RSVP to the event using <strong>${esc(r.meetupIdentifier)}</strong> (the name/email you gave us).`) +
         btn(meetupLink(r), "Open our Meetup page");
-      text = `Hi ${r.fullName}, we received your application for ${e.title} (${when}). You are NOT confirmed yet: once approved you must also RSVP on Meetup: ${meetupLink(r)}. Status: ${statusLink(r)}`;
+      text = `Hi ${r.fullName}, we received your application for ${e.title} (${when}). Tracking code: ${r.applicationCode}. You are NOT confirmed yet. Make sure you've RSVP'd on Meetup: ${meetupLink(r)}. Status: ${statusLink(r)}`;
       break;
     case "waitlisted":
       subject = `You're on the waitlist: ${e.title}`;
@@ -99,9 +99,10 @@ export function renderEmail(kind: EmailKind, r: R): Mail {
         (qr
           ? `<p style="margin:16px 0;text-align:center"><img src="${qr}" width="220" height="220" alt="Your QR ticket" style="background:#fff;border-radius:12px;padding:8px"></p>`
           : "") +
+        p("Your QR ticket is also attached to this email as an image.") +
         p("<strong style=\"color:#fff\">Entry instructions:</strong> show this QR code (or the one on your status page) at the entrance. Bring your college ID. Arrive 15 minutes early for check-in.") +
         btn(ics, "Add to calendar (.ics)", "#22D3EE");
-      text = `Hi ${r.fullName}, you're confirmed for ${e.title} (${when}, ${venue(e)}). Show your QR ticket at entry: ${statusLink(r)} Calendar: ${ics}`;
+      text = `Hi ${r.fullName}, you're confirmed for ${e.title} (${when}, ${venue(e)}). Your QR ticket is attached; show it at entry (also on ${statusLink(r)}). Calendar: ${ics}`;
       break;
     }
     case "rejected":

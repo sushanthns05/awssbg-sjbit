@@ -1,12 +1,12 @@
 import { ClipboardList, CalendarCheck2, ShieldCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-/** The mandatory two-step rule, shown on the event page, form and confirmation screens. */
+/** How registration works (details → Meetup → QR ticket), shown on the event page, form and confirmation screens. */
 export function TwoStepRule({ current, className }: { current?: 1 | 2 | 3; className?: string }) {
   const steps = [
-    { n: 1, icon: ClipboardList, title: "Apply on this website", body: "Fill the application form. A seat is reviewed and approved by the team." },
-    { n: 2, icon: CalendarCheck2, title: "RSVP on Meetup", body: "RSVP to the event on our Meetup group with the name/email you give us." },
-    { n: 3, icon: ShieldCheck, title: "Confirmed = entry", body: "Only Confirmed attendees get a QR ticket and may enter the venue." },
+    { n: 1, icon: ClipboardList, title: "Fill in your details", body: "Apply on this website. The team reviews and approves seats." },
+    { n: 2, icon: CalendarCheck2, title: "Join Meetup and RSVP", body: "Join our Meetup group and RSVP to the event, then tell us your Meetup name or email." },
+    { n: 3, icon: ShieldCheck, title: "Get your QR ticket", body: "You get a tracking code straight away. Once confirmed, your QR ticket arrives by email. Only Confirmed attendees may enter." },
   ];
   return (
     <ol className={cn("grid gap-3 sm:grid-cols-3", className)} aria-label="How registration works">

@@ -1,3 +1,4 @@
+import QRCode from "qrcode";
 import type { Event } from "@/lib/data";
 import { store } from "@/lib/data";
 import { AppError } from "@/lib/errors";
@@ -31,7 +32,19 @@ const EMAIL_FOR_STATUS: Partial<Record<Status, EmailKind>> = {
 };
 
 async function notify(kind: EmailKind | undefined, reg: RegistrationWithEvent) {
-  if (kind) await sendMail(renderEmail(kind, reg));
+  if (!kind) return;
+  const mail = renderEmail(kind, reg);
+  if (kind === "confirmed" && reg.ticketToken) {
+    // Attach the QR ticket itself, so it shows in Gmail even if the linked image can't load
+    // (for example while the server is waking up) and works offline at the venue.
+    try {
+      const png = await QRCode.toBuffer(reg.ticketToken, { width: 440, margin: 2, errorCorrectionLevel: "M" });
+      mail.attachments = [{ filename: `AWS-SBG-ticket-${reg.applicationCode}.png`, content: png }];
+    } catch (e) {
+      console.error("[email] could not render the QR attachment", e);
+    }
+  }
+  await sendMail(mail);
 }
 
 /* ------------------------------------------------------------------ */

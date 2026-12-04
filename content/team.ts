@@ -55,9 +55,12 @@ export const tierLabels: Record<Tier, string> = {
 };
 
 /** Faculty advisor, shown first on the team page. Not part of the student roster in the DB. */
+const advisorTitleLines = ["Associate Professor", "Department of ISE", "SJBIT"];
 export const facultyAdvisor = {
   name: "Siddanna S R",
-  title: "Associate Professor, Department of ISE, SJBIT",
+  /** Shown one per line on the team card. */
+  titleLines: advisorTitleLines,
+  title: advisorTitleLines.join(", "),
 };
 
 export type SeedMember = {

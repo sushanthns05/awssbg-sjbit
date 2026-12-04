@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { AlertTriangle, ArrowUpRight, CheckCircle2, Copy, Loader2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, ArrowUpRight, CheckCircle2, Copy, Loader2, Users } from "lucide-react";
 import {
   EXPERIENCE,
   EXPERIENCE_LABELS,
@@ -18,17 +18,26 @@ import {
 } from "@/lib/validation";
 import { Field } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
-import { TwoStepRule } from "@/components/events/two-steps";
+import { FormSteps } from "@/components/events/form-steps";
 import { apiUrl, cn } from "@/lib/utils";
 import { postJson } from "@/lib/fetch-json";
 
 type Result = { status: string; applicationCode: string; statusUrl: string | null };
+
+/** Fields filled in on step 1; everything else is on step 2. */
+const STEP1: (keyof RegistrationInput)[] = [
+  "fullName", "email", "phone", "heardFrom", "isSjbit", "usn", "collegeName", "department", "yearOfStudy", "awsExperience", "interests",
+];
+
+const scrollToForm = () => document.getElementById("registration-form")?.scrollIntoView({ behavior: "smooth", block: "start" });
 
 export function RegistrationForm({ slug, meetupUrl, waitlist }: { slug: string; meetupUrl: string; waitlist: boolean }) {
   const [result, setResult] = useState<Result | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [slow, setSlow] = useState(false);
+  const [step, setStep] = useState<1 | 2>(1);
+  const [sentTo, setSentTo] = useState({ email: "", meetup: "" });
   const { register, handleSubmit, watch, formState, setError, setFocus, setValue, trigger, getValues } = useForm<RegistrationInput, unknown, RegistrationData>({
     resolver: zodResolver(registrationSchema),
     defaultValues: { isSjbit: true, interests: [], consent: false as unknown as true },
@@ -37,53 +46,80 @@ export function RegistrationForm({ slug, meetupUrl, waitlist }: { slug: string; 
   const e = formState.errors;
   const isSjbit = watch("isSjbit");
 
+  /** The college-name rule depends on the toggle, so the schema only checks it once every other field is valid. */
+  const collegeNameMissing = () => {
+    if (!getValues("isSjbit") && (getValues("collegeName") ?? "").trim().length < 2) {
+      setError("collegeName", { message: "Enter your college name" });
+      return true;
+    }
+    return false;
+  };
+
+  const backToStep1 = (field?: keyof RegistrationInput) => {
+    setStep(1);
+    setTimeout(() => {
+      scrollToForm();
+      if (field) setFocus(field);
+    }, 50);
+  };
+
+  const goToStep2 = async () => {
+    const ok = await trigger(STEP1, { shouldFocus: true });
+    const missingCollege = collegeNameMissing();
+    if (!ok || missingCollege) {
+      if (ok && missingCollege) setFocus("collegeName");
+      return;
+    }
+    setServerError(null);
+    setStep(2);
+    setTimeout(scrollToForm, 50);
+  };
+
   const onSubmit = handleSubmit(
     async (values) => {
       setServerError(null);
       const res = await postJson(apiUrl(`/api/events/${slug}/register`), values, setSlow);
       const body = res.body as { fields?: Record<string, string[]>; error?: string };
       if (res.ok) {
+        setSentTo({ email: values.email, meetup: values.meetupIdentifier });
         setResult(res.body as unknown as Result);
-        window.scrollTo({ top: 0, behavior: "smooth" });
+        setTimeout(scrollToForm, 50);
         return;
       }
-      if (body.fields) {
-        for (const [k, msgs] of Object.entries(body.fields)) {
-          setError(k as keyof RegistrationInput, { message: msgs[0] });
-        }
-      }
+      const fields = Object.keys(body.fields ?? {}) as (keyof RegistrationInput)[];
+      for (const k of fields) setError(k, { message: body.fields![k]![0] });
       setServerError(body.error ?? "Something went wrong. Please try again.");
+      const onStep1 = fields.find((k) => STEP1.includes(k));
+      if (onStep1) backToStep1(onStep1);
     },
     (errs) => {
-      // The college-name rule depends on the toggle, so the schema only checks it once every other field is valid.
-      // Flag it straight away so people see every problem in one go.
-      if (!getValues("isSjbit") && (getValues("collegeName") ?? "").trim().length < 2) {
-        setError("collegeName", { message: "Enter your college name" });
-      }
-      const first = Object.keys(errs)[0] as keyof RegistrationInput | undefined;
-      if (first) setFocus(first);
+      collegeNameMissing();
+      const keys = Object.keys(errs) as (keyof RegistrationInput)[];
+      const onStep1 = keys.find((k) => STEP1.includes(k));
+      if (onStep1) backToStep1(onStep1);
+      else if (keys[0]) setFocus(keys[0]);
     },
   );
 
   if (result) {
     const waitlisted = result.status === "WAITLISTED";
     return (
-      <div className="space-y-6" role="status">
-        <TwoStepRule current={2} />
+      <div id="registration-form" className="scroll-mt-28 space-y-6" role="status">
+        <FormSteps current={3} />
         <div className="glass p-6 text-center sm:p-10">
           <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-500" />
-          <h2 className="mt-4 text-3xl font-semibold">{waitlisted ? "You're on the waitlist" : "Step 1 done — application received"}</h2>
+          <h2 className="mt-4 text-3xl font-semibold">{waitlisted ? "You're on the waitlist" : "Application received"}</h2>
           <p className="mx-auto mt-3 max-w-lg text-muted">
             {waitlisted
               ? "All seats are taken right now. We'll email you if one opens up."
-              : "The team will review it and email you when a seat is approved."}
+              : "Here is your tracking code. Use it with your email to check your status at any time."}
           </p>
           <div className="mx-auto mt-6 inline-flex items-center gap-3 rounded-2xl border border-line bg-bg/60 px-5 py-3">
-            <span className="label-mono">Your code</span>
+            <span className="label-mono">Tracking code</span>
             <span className="font-mono text-xl font-semibold tracking-wider">{result.applicationCode}</span>
             <button
               type="button"
-              aria-label="Copy application code"
+              aria-label="Copy tracking code"
               className="rounded-lg p-1.5 text-muted hover:bg-fg/5 hover:text-fg"
               onClick={() => {
                 navigator.clipboard?.writeText(result.applicationCode);
@@ -93,30 +129,47 @@ export function RegistrationForm({ slug, meetupUrl, waitlist }: { slug: string; 
               {copied ? <CheckCircle2 className="h-4 w-4 text-emerald-500" /> : <Copy className="h-4 w-4" />}
             </button>
           </div>
-          <p className="mt-2 text-xs text-muted">Save this code. You need it (with your email) to check your status.</p>
+          <p className="mt-2 text-xs text-muted">Save this code. We&apos;ve also emailed it to {sentTo.email}.</p>
+          {result.statusUrl && (
+            <div className="mt-6">
+              <Button asChild>
+                <Link href={result.statusUrl}>
+                  Track my status <ArrowRight className="h-4 w-4" />
+                </Link>
+              </Button>
+            </div>
+          )}
         </div>
 
-        <div className="rounded-2xl border-2 border-brand bg-brand/10 p-6">
-          <p className="flex items-start gap-3 text-lg font-semibold">
-            <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0 text-accent" />
-            You are NOT confirmed yet. Only Confirmed attendees may enter the venue.
+        <div className="glass p-6 sm:p-8">
+          <h3 className="text-lg font-semibold">What happens next</h3>
+          <ol className="mt-4 space-y-4 text-sm">
+            <li className="flex gap-3">
+              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-fg/10 text-xs font-bold">1</span>
+              <span className="text-muted">The team reviews your application and approves your seat.</span>
+            </li>
+            <li className="flex gap-3">
+              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-fg/10 text-xs font-bold">2</span>
+              <span className="text-muted">
+                We match your Meetup RSVP using <strong className="text-fg">{sentTo.meetup}</strong>. If you haven&apos;t RSVP&apos;d to the event on Meetup yet,{" "}
+                <a href={meetupUrl} target="_blank" rel="noopener noreferrer" className="font-medium text-accent underline underline-offset-2">
+                  do it now
+                </a>
+                .
+              </span>
+            </li>
+            <li className="flex gap-3">
+              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-fg/10 text-xs font-bold">3</span>
+              <span className="text-muted">
+                Once both are done you&apos;re <strong className="text-fg">Confirmed</strong>, and we email your QR entry ticket to{" "}
+                <strong className="text-fg">{sentTo.email}</strong>.
+              </span>
+            </li>
+          </ol>
+          <p className="mt-5 flex items-start gap-2 rounded-xl border border-brand/40 bg-brand/10 p-3 text-sm font-medium">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+            You are not confirmed yet. Only Confirmed attendees with a QR ticket may enter the venue.
           </p>
-          <p className="mt-2 pl-9 text-muted">
-            Step 2: RSVP to the event on our Meetup group using the same name or email you entered. Your status becomes Confirmed once your
-            seat is approved <em>and</em> your Meetup RSVP is verified.
-          </p>
-          <div className="mt-5 flex flex-wrap gap-3 pl-9">
-            <Button asChild>
-              <a href={meetupUrl} target="_blank" rel="noopener noreferrer">
-                RSVP on Meetup <ArrowUpRight className="h-4 w-4" />
-              </a>
-            </Button>
-            {result.statusUrl && (
-              <Button asChild variant="secondary">
-                <Link href={result.statusUrl}>Track my status</Link>
-              </Button>
-            )}
-          </div>
         </div>
       </div>
     );
@@ -125,8 +178,8 @@ export function RegistrationForm({ slug, meetupUrl, waitlist }: { slug: string; 
   const describedBy = (name: string, has: boolean) => (has ? `${name}-error` : undefined);
 
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-8">
-      <TwoStepRule current={1} />
+    <form id="registration-form" onSubmit={onSubmit} noValidate className="scroll-mt-28 space-y-8">
+      <FormSteps current={step} />
 
       {waitlist && (
         <p className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm font-medium text-amber-900 dark:text-amber-200">
@@ -134,6 +187,7 @@ export function RegistrationForm({ slug, meetupUrl, waitlist }: { slug: string; 
         </p>
       )}
 
+      <div hidden={step !== 1} className="space-y-8">
       <fieldset className="glass space-y-5 p-6 sm:p-8">
         <legend className="sr-only">About you</legend>
         <h2 className="text-xl font-semibold">About you</h2>
@@ -226,14 +280,41 @@ export function RegistrationForm({ slug, meetupUrl, waitlist }: { slug: string; 
         {e.interests && <p id="interests-error" role="alert" className="text-xs font-medium text-red-600 dark:text-red-400">{e.interests.message}</p>}
       </fieldset>
 
+      <Button type="button" size="lg" onClick={goToStep2} className="w-full sm:w-auto">
+        Next: Join Meetup <ArrowRight className="h-4 w-4" />
+      </Button>
+      </div>
+
+      <div hidden={step !== 2} className="space-y-8">
+      <section className="rounded-2xl border-2 border-brand/60 bg-brand/10 p-6 sm:p-8" aria-labelledby="join-meetup">
+        <div className="flex items-start gap-4">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand text-ink">
+            <Users className="h-5 w-5" aria-hidden />
+          </span>
+          <div>
+            <h2 id="join-meetup" className="text-xl font-semibold">Join our Meetup group and RSVP</h2>
+            <p className="mt-2 text-muted">
+              Open Meetup, join the AWS SBG SJBIT group and RSVP <strong className="text-fg">&ldquo;Going&rdquo;</strong> to this event. We match
+              your RSVP to this application, and you can only be confirmed once it matches.
+            </p>
+            <Button asChild className="mt-5">
+              <a href={meetupUrl} target="_blank" rel="noopener noreferrer">
+                Open Meetup <ArrowUpRight className="h-4 w-4" />
+              </a>
+            </Button>
+            <p className="mt-3 text-xs text-muted">Opens in a new tab. Come back here when you&apos;re done.</p>
+          </div>
+        </div>
+      </section>
+
       <fieldset className="glass space-y-5 p-6 sm:p-8">
-        <legend className="sr-only">Meetup and extras</legend>
-        <h2 className="text-xl font-semibold">Meetup &amp; extras</h2>
+        <legend className="sr-only">Your Meetup details</legend>
+        <h2 className="text-xl font-semibold">Your Meetup details</h2>
         <Field
           label="Meetup profile name or email"
           htmlFor="meetupIdentifier"
           error={e.meetupIdentifier?.message}
-          hint="Exactly as it appears on Meetup. We use it to match your RSVP — without a match you can't be confirmed."
+          hint="The name on your Meetup profile, or the email you signed up to Meetup with. Without a match you can't be confirmed."
           required
         >
           <input id="meetupIdentifier" className="field" aria-invalid={!!e.meetupIdentifier} aria-describedby={e.meetupIdentifier ? "meetupIdentifier-error" : "meetupIdentifier-hint"} {...register("meetupIdentifier")} />
@@ -268,10 +349,16 @@ export function RegistrationForm({ slug, meetupUrl, waitlist }: { slug: string; 
           Waking up the server — this can take up to a minute after a quiet period. Please keep this page open.
         </p>
       )}
-      <Button type="submit" size="lg" disabled={formState.isSubmitting} className="w-full sm:w-auto">
-        {formState.isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
-        {waitlist ? "Join the waitlist" : "Submit application (Step 1 of 2)"}
-      </Button>
+      <div className="flex flex-col-reverse gap-3 sm:flex-row">
+        <Button type="button" size="lg" variant="secondary" onClick={() => backToStep1()} disabled={formState.isSubmitting}>
+          <ArrowLeft className="h-4 w-4" /> Back
+        </Button>
+        <Button type="submit" size="lg" disabled={formState.isSubmitting}>
+          {formState.isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
+          {waitlist ? "Join the waitlist" : "Submit and get my tracking code"}
+        </Button>
+      </div>
+      </div>
     </form>
   );
 }
