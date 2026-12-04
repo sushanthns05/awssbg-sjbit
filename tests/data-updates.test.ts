@@ -28,7 +28,7 @@ describe("one-time data updates", () => {
     }
   });
 
-  it("fills the Social Media Co-Lead with Sumedh, adds Roopashree and closes volunteering", async () => {
+  it("fills the Social Media Co-Lead with Sumedh, adds Sri Nandhini and closes volunteering", async () => {
     await oldSocialRoster();
     expect(await isVolunteeringOpen()).toBe(true);
     expect(await applyDataUpdates()).toEqual(dataUpdates.map((u) => u.id));
@@ -36,8 +36,9 @@ describe("one-time data updates", () => {
       ["Siri Mirje", "LEAD", false],
       ["Sumedh", "CO_LEAD", false],
       ["Vishnu Priya", "MEMBER", false],
-      ["Roopashree", "MEMBER", false],
     ]);
+    const sri = (await store().listTeam()).find((m) => m.name === "Sri Nandhini");
+    expect(sri).toMatchObject({ team: "OPERATIONS", tier: "MEMBER", title: "Member, Operations & Logistics Team" });
     const sumedh = (await store().listTeam()).find((m) => m.name === "Sumedh");
     expect(sumedh?.title).toBe("Co-Lead, Social Media, Marketing & Outreach");
     expect(sumedh?.photo).toBe("/team/sumedh.webp");
@@ -48,10 +49,10 @@ describe("one-time data updates", () => {
     await oldSocialRoster();
     await applyDataUpdates();
     await setVolunteeringOpen(true, "admin@test.dev");
-    const roopashree = (await store().listTeam()).find((m) => m.name === "Roopashree")!;
-    await store().deleteTeamMember(roopashree.id);
+    const sri = (await store().listTeam()).find((m) => m.name === "Sri Nandhini")!;
+    await store().deleteTeamMember(sri.id);
     expect(await applyDataUpdates()).toEqual([]);
     expect(await isVolunteeringOpen()).toBe(true);
-    expect((await store().listTeam()).some((m) => m.name === "Roopashree")).toBe(false);
+    expect((await store().listTeam()).some((m) => m.name === "Sri Nandhini")).toBe(false);
   });
 });

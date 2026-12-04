@@ -22,7 +22,8 @@ function teamInput(m: TeamMember) {
 
 export const dataUpdates: DataUpdate[] = [
   {
-    // Sumedh fills the vacant Social Media Co-Lead slot; Roopashree joins Social Media as a member.
+    // Sumedh fills the vacant Social Media Co-Lead slot. (Live, this also added a "Roopashree" member, which
+    // was renamed to Lekhana R Gowda in admin per the final roster; new databases get Lekhana from content/team.ts.)
     id: "2026-12-04-social-media-roster",
     async run() {
       const db = store();
@@ -39,20 +40,6 @@ export const dataUpdates: DataUpdate[] = [
         });
         if (vacant) await db.deleteTeamMember(vacant.id);
       }
-      if (!social.some((m) => m.name.trim().toLowerCase() === "roopashree")) {
-        await db.createTeamMember({
-          name: "Roopashree",
-          team: "SOCIAL",
-          tier: "MEMBER",
-          title: memberTitle("SOCIAL", "MEMBER"),
-          photo: null,
-          linkedin: null,
-          github: null,
-          email: null,
-          vacant: false,
-          order: Math.max(0, ...social.map((m) => m.order)) + 1,
-        });
-      }
     },
   },
   {
@@ -60,7 +47,30 @@ export const dataUpdates: DataUpdate[] = [
     id: "2026-12-04-close-volunteer-form",
     run: () => setVolunteeringOpen(false, ACTOR),
   },
+  {
+    // Final community roster (4 Dec 2026): Sri Nandhini joins Operations & Logistics as a member.
+    id: "2026-12-04-add-sri-nandhini",
+    run: () => addMemberIfMissing("OPERATIONS", "Sri Nandhini"),
+  },
 ];
+
+async function addMemberIfMissing(team: "OPERATIONS" | "SOCIAL", name: string) {
+  const db = store();
+  const inTeam = (await db.listTeam()).filter((m) => m.team === team);
+  if (inTeam.some((m) => m.name.trim().toLowerCase() === name.toLowerCase())) return;
+  await db.createTeamMember({
+    name,
+    team,
+    tier: "MEMBER",
+    title: memberTitle(team, "MEMBER"),
+    photo: null,
+    linkedin: null,
+    github: null,
+    email: null,
+    vacant: false,
+    order: Math.max(0, ...inTeam.map((m) => m.order)) + 1,
+  });
+}
 
 /** Runs every update that hasn't run yet against the active store. Returns the ids it applied. */
 export async function applyDataUpdates(updates: DataUpdate[] = dataUpdates) {
