@@ -281,6 +281,15 @@ export async function updateEventSettings(eventId: string, s: EventSettings, act
   await audit(actor, "event.settings", "Event", eventId, { before: pickSettings(event), after: data, overrideCapacity });
 }
 
+/** The one-click open/close switch on Admin → Settings. Dates, seats and quotas are left as they are. */
+export async function setRegistrationOpen(eventId: string, open: boolean, actor: string) {
+  const event = await getEventById(eventId);
+  if (!event || !event.hasRegistration) throw new AppError("NOT_FOUND", "Event with registration not found");
+  if (event.registrationOpen === open) return;
+  await store().updateEvent(eventId, { registrationOpen: open });
+  await audit(actor, open ? "event.registration_open" : "event.registration_close", "Event", eventId);
+}
+
 function pickSettings(e: Event) {
   return {
     capacity: e.capacity,

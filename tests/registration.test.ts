@@ -10,6 +10,7 @@ import {
   eraseRegistration,
   markMeetupVerified,
   runScheduledJobs,
+  setRegistrationOpen,
   submitApplication,
   updateEventSettings,
   type EventSettings,
@@ -203,6 +204,34 @@ describe("seat allocation", () => {
     expect(after.capacity).toBe(1);
     expect(after.seatsTaken).toBe(2);
     await expect(changeStatus((await submitApplication(SLUG, input())).id, "APPROVED", ADMIN)).rejects.toMatchObject({ code: "FULL" });
+  });
+
+  it("opens and closes registration from the one-click switch, keeping seats and existing registrations", async () => {
+    const event = await testEvent();
+    const first = await submitApplication(SLUG, input());
+    await setRegistrationOpen(event.id, false, ADMIN);
+    await expect(submitApplication(SLUG, input())).rejects.toMatchObject({ code: "CLOSED" });
+    const closed = await testEvent();
+    expect(closed.registrationOpen).toBe(false);
+    expect(closed.capacity).toBe(event.capacity);
+    expect((await reg(first.id)).status).toBe(first.status);
+    await setRegistrationOpen(event.id, true, ADMIN);
+    await expect(submitApplication(SLUG, input())).resolves.toBeTruthy();
+    const log = (await store().listAuditFor("Event", event.id, 10)).map((a) => a.action);
+    expect(log).toEqual(expect.arrayContaining(["event.registration_close", "event.registration_open"]));
+  });
+
+  it("refuses the switch for events without registration", async () => {
+    const other = await store().createEvent({
+      slug: "talk",
+      title: "Talk",
+      tagline: "t",
+      description: "d",
+      startsAt: new Date(Date.now() + 86_400_000),
+      endsAt: new Date(Date.now() + 90_000_000),
+      venue: "SJBIT",
+    });
+    await expect(setRegistrationOpen(other.id, true, ADMIN)).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 });
 

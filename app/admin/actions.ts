@@ -22,6 +22,7 @@ import {
   resendStatusEmail,
   runScheduledJobs,
   setNotes,
+  setRegistrationOpen,
   updateEventSettings,
 } from "@/lib/services/registrations";
 import { CsvMeetupVerifier, type VerificationReport } from "@/lib/meetup/verifier";
@@ -168,6 +169,13 @@ export async function eventSettingsAction(eventId: string, fd: FormData) {
     });
     await updateEventSettings(eventId, s, admin.email);
   }, "Registration settings saved");
+}
+
+export async function setRegistrationOpenAction(eventId: string, open: boolean) {
+  return run(async () => {
+    const admin = await requireAdmin("SUPERADMIN");
+    await setRegistrationOpen(eventId, z.boolean().parse(open), admin.email);
+  }, open ? "Registration is open" : "Registration is closed");
 }
 
 function parseEventForm(fd: FormData) {
