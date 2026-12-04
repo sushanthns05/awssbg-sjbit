@@ -58,6 +58,8 @@ All editable copy lives in [`content/`](content), with every unknown value marke
 | --- | --- |
 | `content/site.ts` | Name, address, map, socials, contact email, footer note |
 | `content/launch-event.ts` | Official Launch Event details (seeded into the DB) |
+| `content/agenda.ts`, `content/speakers.ts`, `content/faq.ts` | Draft agenda, speakers and FAQ, seeded once (then edit in the admin) |
+| `content/volunteer.ts` | What each volunteer team does (TODO until filled in) |
 | `content/team.ts` | Team roster: Student Leader, then five teams (Lead → Co-Lead → Members) |
 | `content/projects.ts` | Seed projects (real projects only) |
 | `content/home.ts`, `content/about.ts` | Home and About page copy |
@@ -109,6 +111,21 @@ Superadmins can permanently delete registrations: one at a time (applicant page 
 ### Scheduled jobs
 
 `GET /api/cron` with `Authorization: Bearer $CRON_SECRET` sends reminders and releases expired approvals. [`.github/workflows/cron.yml`](.github/workflows/cron.yml) calls it hourly. Superadmins can also run it from the dashboard (*Maintenance*).
+
+## Launch Event features
+
+All of these are edited in the admin dashboard (superadmins only; every change is validated with Zod on the server and written to the audit log). Public sections stay hidden until something is published.
+
+| Feature | Public | Admin |
+| --- | --- | --- |
+| **Agenda** | Animated vertical timeline on the event page (IST), compact version on home; the current slot is highlighted as “Happening now” on the day | **Agenda**: add/edit/remove slots (HH:MM in IST), move earlier/later, publish; overlaps and slots outside the event window are rejected |
+| **Speakers** | Grid on home and the event page, larger card for the featured speaker, bio dialog with links and the speaker's agenda slot | **Speakers**: add/edit/remove, photo upload (JPG/PNG/WebP ≤ 4 MB, cropped to a 480 px WebP), publish |
+| **FAQ** | Accordion on `/faq` (with FAQPage structured data), home (first six) and the event page (Event and Registration questions) | **FAQ**: question, answer, category, order, publish |
+| **Add to calendar** | Menu on the home hero and the event page: Google Calendar link, or an `.ics` file for Apple Calendar/Outlook with reminders 1 day and 1 hour before | Uses the event's own title, times, venue and description |
+| **Registration QR** | `/events/<slug>/qr`: poster with a QR to the register form (`?utm_source=qr&utm_medium=poster`), PNG/SVG download and A4 print layout; small QR on the event page for desktop visitors. Not the attendee ticket QR | **Overview** shows visits by `utm_source` and a “Download promo QR” link |
+| **Volunteer** | `/volunteer` form (one application per email, honeypot, rate limit, confirmation email), linked from home, team, event page and footer | **Volunteers**: search, filters, status (New/Shortlisted/Accepted/Rejected), notes, CSV export. **Settings**: open/close applications |
+
+Tagged visits (any link with `utm_source`) are counted once per browser session by source and medium; nothing personal is stored.
 
 ## Deploying
 
@@ -169,7 +186,7 @@ npm run lint && npm run typecheck && npm test && npm run build
 npm run test:firestore   # same suite against the Firestore emulator (needs Java 21 + firebase-tools)
 ```
 
-The tests ([`tests/`](tests)) cover seat allocation under concurrent approvals, quotas, capacity overrides, every status transition, duplicate prevention (including races), Meetup CSV parsing and matching, check-in double-scan prevention, reminder/expiry jobs, Meetup-link visibility, and the IST calendar file.
+The tests ([`tests/`](tests)) cover seat allocation under concurrent approvals, quotas, capacity overrides, every status transition, duplicate prevention (including races), Meetup CSV parsing and matching, check-in double-scan prevention, reminder/expiry jobs, Meetup-link visibility, the IST calendar file and Google link, agenda overlap/window rules and reordering, speaker photo checks, FAQ seeding and TODO hiding, volunteer applications (duplicates, open/close, filters, CSV) and visit counting.
 
 Security: server-side Zod validation and role checks on every mutation; seat counts and statuses are never taken from the client; same-origin checks plus JSON-only bodies on public POSTs; server actions have built-in origin checks; DB-backed rate limits; honeypots; bcrypt passwords; httpOnly secure cookies; strict security headers (CSP, HSTS, frame-ancestors); CSV formula-injection protection; audit log of admin actions; admins can erase a person's data.
 
@@ -178,12 +195,12 @@ Security: server-side Zod validation and role checks on every mutation; seat cou
 ```
 app/(site)/        public pages (layout with header, footer, cursor effects)
 app/admin/         login + (panel)/ dashboard pages, actions.ts (server actions)
-app/api/           public APIs (register, status, seats, ics, tickets, contact, cron) + admin APIs
+app/api/           public APIs (register, status, seats, ics, tickets, contact, volunteer, track, cron) + admin APIs
 components/        ui/, site/, home/, events/, admin/, motion/
 content/           editable copy and seed data (TODOs live here)
 lib/domain/        pure logic: statuses, seats, ids
 lib/repo/          database access (repository layer)
-lib/services/      registration workflow (submit, transitions, check-in, jobs)
+lib/services/      registration workflow, agenda, speakers, FAQ, volunteers, visit tracking
 lib/meetup/        CSV parsing/matching + MeetupVerifier
 lib/email/         Resend sender + templates
 lib/data/          DataStore interface + Firestore (production) and Prisma/SQLite (local) stores
@@ -194,13 +211,25 @@ firebase.json      Firebase Hosting config for the static frontend
 render.yaml        Render blueprint for the backend
 ```
 
-## TODO before launch
+## Pre-launch checklist
+
+Everything below is a `TODO` placeholder today. Sections with nothing published stay hidden, so the site never shows made-up content.
+
+**Launch Event content**
+
+- [ ] **Agenda** (Admin → Agenda): eight draft slots were seeded (1:30–4:30 PM IST) with `TODO` titles. Replace the titles and descriptions (Opening, Session 1, Session 2, Closing, check-in process, networking format), link speakers, then publish each slot. The agenda section appears on the event page and home page once one slot is published.
+- [ ] **Speakers** (Admin → Speakers): two draft entries with `TODO` name, role, organisation, bio and talk title. Fill them in, upload photos, mark the keynote as Featured, then publish. Delete the extra entry if there is only one speaker.
+- [ ] **FAQ answers** (Admin → FAQ): three questions are drafts until confirmed: *Who can attend?* (eligibility: other colleges, year or branch limits), *Is it free?* (cost) and *Do I need AWS experience?*. Edit the answer, remove the `TODO`, then publish. Anything still containing `TODO` is never shown.
+- [ ] **Venue hall**: the event config says “CSE Seminar Hall, CSE and ISE Block” (Admin → Events & seats → Hall / room). Confirm it; it appears in the FAQ, calendar files and the Registration QR poster.
+- [ ] **Volunteer roles**: describe what Technical, Corporate and Creatives volunteers do, plus example sub-roles, in `content/volunteer.ts` (hidden while `TODO`). Close applications in Admin → Settings if you are not recruiting yet (they are open by default).
+- [ ] Print the Registration QR poster (Admin → Overview → Download promo QR) once the details above are final.
+
+**Site**
 
 - [ ] Photos for the remaining team members (add to `Pictures/`, then `npm run deploy:frontend`) and LinkedIn/GitHub links (Admin → Team)
 - [ ] Co-Lead for Social Media, Marketing & Outreach (shown as an open position until decided)
 - [ ] GitHub org link in `content/site.ts` (hidden until set)
 - [ ] Group contact email in `content/site.ts` (`contactEmail`)
-- [ ] Launch Event agenda and speakers (Admin → Events & seats); the agenda stays hidden until added
 - [ ] Add the group's real projects (Admin → Projects); only this website is listed so far
 - [ ] Confirm the postal address and map pin, and the data-retention period in the Privacy Policy
 - [ ] Resend API key and a verified sending domain, so emails are actually delivered

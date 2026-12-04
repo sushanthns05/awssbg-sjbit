@@ -130,7 +130,7 @@ export default async function EventPage({ params }: Props) {
               <p className="label-mono !text-accent">Agenda</p>
               <h2 className="mt-3 text-3xl font-semibold sm:text-4xl">How the afternoon runs</h2>
               <p className="mt-3 text-muted">
-                {formatTime(event.startsAt)} – {formatTime(event.endsAt)} IST. Times may shift slightly on the day.
+                {formatTime(event.startsAt)} – {formatTime(event.endsAt)} IST.
               </p>
             </div>
             <AgendaTimeline items={agenda} timezone={event.timezone} />
