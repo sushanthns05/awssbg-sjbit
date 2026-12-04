@@ -7,7 +7,8 @@ import { requireAdmin } from "@/lib/auth";
 import { AppError } from "@/lib/errors";
 import { isStatus, type Status } from "@/lib/domain/status";
 import { fromIstInputValue } from "@/lib/format";
-import { agendaItemSchema, eventSchema, eventSettingsSchema, projectSchema, speakerSchema, teamMemberSchema } from "@/lib/validation";
+import { agendaItemSchema, eventSchema, eventSettingsSchema, faqSchema, projectSchema, speakerSchema, teamMemberSchema } from "@/lib/validation";
+import * as faqService from "@/lib/services/faq";
 import * as agendaService from "@/lib/services/agenda";
 import * as speakerService from "@/lib/services/speakers";
 import {
@@ -391,4 +392,34 @@ export async function deleteSpeakerAction(id: string) {
     const admin = await requireAdmin("SUPERADMIN");
     await speakerService.deleteSpeaker(z.string().max(64).parse(id), admin.email);
   }, "Speaker removed");
+}
+
+/* ---------------------------------- FAQ ---------------------------------- */
+
+export async function saveFaqAction(id: string | null, fd: FormData) {
+  return run(async () => {
+    const admin = await requireAdmin("SUPERADMIN");
+    const d = faqSchema.parse({
+      question: str(fd, "question"),
+      answer: str(fd, "answer"),
+      category: str(fd, "category"),
+      order: str(fd, "order") || 0,
+      published: bool(fd, "published"),
+    });
+    await faqService.saveFaq(id, d, admin.email);
+  }, "FAQ saved");
+}
+
+export async function setFaqPublishedAction(id: string, published: boolean) {
+  return run(async () => {
+    const admin = await requireAdmin("SUPERADMIN");
+    await faqService.setFaqPublished(z.string().max(64).parse(id), z.boolean().parse(published), admin.email);
+  }, published ? "Published" : "Moved to drafts");
+}
+
+export async function deleteFaqAction(id: string) {
+  return run(async () => {
+    const admin = await requireAdmin("SUPERADMIN");
+    await faqService.deleteFaq(z.string().max(64).parse(id), admin.email);
+  }, "FAQ removed");
 }

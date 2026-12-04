@@ -12,6 +12,8 @@ import { faqSeeds } from "@/content/faq";
 import { sortAgenda } from "@/lib/domain/agenda";
 import type { AgendaView } from "@/components/events/agenda-timeline";
 import type { SpeakerView } from "@/components/events/speakers-grid";
+import type { FaqView } from "@/components/site/faq-list";
+import { sortFaqs } from "@/lib/services/faq";
 import { parseJson } from "@/lib/utils";
 
 /**
@@ -57,7 +59,7 @@ export async function snapshotFromDb(): Promise<PublicSnapshot> {
     projects,
     agenda: sortAgenda(agenda.filter((a) => a.published && eventIds.has(a.eventId))),
     speakers: byOrder(speakers.filter((s) => s.published)),
-    faqs: byOrder(faqs.filter((f) => f.published)),
+    faqs: sortFaqs(faqs.filter((f) => f.published)),
     showMeetup: computeShowMeetup(events),
   };
 }
@@ -227,4 +229,11 @@ export function speakersFor(s: PublicSnapshot, eventId?: string): SpeakerView[] 
       slot: slot ? { start: slot.startTime.toISOString(), end: slot.endTime.toISOString(), title: slot.title } : null,
     };
   });
+}
+
+/** Published FAQs as plain values. Anything still marked TODO is left out even if it was published. */
+export function faqsFor(s: PublicSnapshot, categories?: string[]): FaqView[] {
+  return s.faqs
+    .filter((f) => !/TODO/.test(f.question + f.answer) && (!categories || categories.includes(f.category)))
+    .map((f) => ({ id: f.id, question: f.question, answer: f.answer, category: f.category }));
 }

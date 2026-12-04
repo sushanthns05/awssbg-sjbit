@@ -55,6 +55,11 @@ export function Footer() {
               </li>
             ))}
             <li>
+              <Link href="/faq" className="text-muted transition hover:text-fg">
+                FAQ
+              </Link>
+            </li>
+            <li>
               <Link href="/privacy" className="text-muted transition hover:text-fg">
                 Privacy Policy
               </Link>

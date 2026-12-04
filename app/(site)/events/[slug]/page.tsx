@@ -9,7 +9,8 @@ import { Badge } from "@/components/ui/badge";
 import { Countdown } from "@/components/home/countdown";
 import { LiveSeats } from "@/components/events/live-seats";
 import { TwoStepRule } from "@/components/events/two-steps";
-import { agendaFor, getPublicSnapshot, speakersFor } from "@/lib/public-data";
+import { agendaFor, faqsFor, getPublicSnapshot, speakersFor } from "@/lib/public-data";
+import { FaqList } from "@/components/site/faq-list";
 import { SpeakersGrid } from "@/components/events/speakers-grid";
 import { AgendaTimeline } from "@/components/events/agenda-timeline";
 import { eventTags } from "@/lib/domain/event";
@@ -41,6 +42,7 @@ export default async function EventPage({ params }: Props) {
   if (!event) notFound();
   const agenda = agendaFor(snapshot, event.id);
   const speakers = speakersFor(snapshot, event.id);
+  const faqs = event.hasRegistration ? faqsFor(snapshot, ["EVENT", "REGISTRATION"]) : [];
   const venueDetail = event.venueDetail && !event.venueDetail.startsWith("TODO") ? event.venueDetail : null;
   const upcoming = event.endsAt > new Date();
 
@@ -128,6 +130,21 @@ export default async function EventPage({ params }: Props) {
           <p className="label-mono !text-accent">Speakers</p>
           <h2 className="mb-8 mt-3 text-3xl font-semibold sm:text-4xl">Who you&rsquo;ll hear from</h2>
           <SpeakersGrid speakers={speakers} timezone={event.timezone} agendaHref="#agenda" />
+        </Section>
+      )}
+
+      {faqs.length > 0 && (
+        <Section id="faq" className="scroll-mt-24 pt-0 sm:pt-0">
+          <div className="grid gap-10 lg:grid-cols-[1fr_2fr]">
+            <div>
+              <p className="label-mono !text-accent">FAQ</p>
+              <h2 className="mt-3 text-3xl font-semibold sm:text-4xl">Before you come</h2>
+              <Link href="/faq" className="mt-4 inline-block text-sm text-accent underline underline-offset-4">
+                All questions
+              </Link>
+            </div>
+            <FaqList faqs={faqs} />
+          </div>
         </Section>
       )}
     </>

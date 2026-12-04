@@ -6,6 +6,6 @@ export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const { events } = await getPublicSnapshot();
-  const pages = ["", "/about", "/projects", "/events", "/team", "/contact", "/privacy"].map((p) => ({ url: siteUrl(p), changeFrequency: "weekly" as const }));
+  const pages = ["", "/about", "/projects", "/events", "/team", "/contact", "/faq", "/privacy"].map((p) => ({ url: siteUrl(p), changeFrequency: "weekly" as const }));
   return [...pages, ...events.filter((e) => e.published).map((e) => ({ url: siteUrl(`/events/${e.slug}`), lastModified: e.updatedAt }))];
 }

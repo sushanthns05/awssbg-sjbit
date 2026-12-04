@@ -10,6 +10,7 @@ import { members } from "../content/team";
 import { projects } from "../content/projects";
 import { launchAgendaSkeleton } from "../content/agenda";
 import { speakerSeeds } from "../content/speakers";
+import { faqSeeds } from "../content/faq";
 
 try {
   process.loadEnvFile(".env");
@@ -67,6 +68,13 @@ async function main() {
     const { seedSpeakers } = await import("../lib/services/speakers");
     const n = await seedSpeakers(speakerSeeds);
     if (n) console.log(`  + ${n} draft speakers`);
+  }
+
+  // FAQ: answers that still say TODO are seeded unpublished.
+  {
+    const { seedFaqs } = await import("../lib/services/faq");
+    const n = await seedFaqs(faqSeeds);
+    if (n) console.log(`  + ${n} FAQs`);
   }
 
   for (const e of otherEvents) {

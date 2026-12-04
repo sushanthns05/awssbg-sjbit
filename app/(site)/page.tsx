@@ -12,7 +12,8 @@ import { Counter } from "@/components/motion/counter";
 import { Magnetic } from "@/components/motion/magnetic";
 import { focusAreas, hero, pillars } from "@/content/home";
 import { site } from "@/content/site";
-import { agendaFor, featuredEvent, getPublicSnapshot, speakersFor } from "@/lib/public-data";
+import { agendaFor, faqsFor, featuredEvent, getPublicSnapshot, speakersFor } from "@/lib/public-data";
+import { FaqList } from "@/components/site/faq-list";
 import { SpeakersGrid } from "@/components/events/speakers-grid";
 import { AgendaTimeline } from "@/components/events/agenda-timeline";
 import { venueLine } from "@/lib/domain/event";
@@ -29,6 +30,7 @@ export default async function HomePage() {
   const event = featuredEvent(snapshot);
   const agenda = event ? agendaFor(snapshot, event.id) : [];
   const speakers = speakersFor(snapshot, event?.id);
+  const faqs = faqsFor(snapshot).slice(0, 6);
   const team = snapshot.team;
   const members = team.filter((m) => !m.vacant).length;
   const eventsCount = snapshot.events.length;
@@ -231,6 +233,23 @@ export default async function HomePage() {
               </StaggerItem>
             ))}
           </Stagger>
+        </Section>
+      )}
+
+      {/* ---------------- FAQ ---------------- */}
+      {faqs.length > 0 && (
+        <Section id="faq" className="scroll-mt-24 pt-0 sm:pt-0">
+          <div className="grid gap-10 lg:grid-cols-[1fr_2fr]">
+            <div>
+              <SectionHeading eyebrow="FAQ" title="Questions, answered" className="mb-6" />
+              <Button asChild variant="secondary">
+                <Link href="/faq">
+                  All questions <ArrowRight className="h-4 w-4" />
+                </Link>
+              </Button>
+            </div>
+            <FaqList faqs={faqs} />
+          </div>
         </Section>
       )}
 
