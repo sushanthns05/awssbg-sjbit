@@ -27,7 +27,7 @@ const IMAGE = /\.(jpe?g|png|webp|avif|heic|heif|tiff?)$/i;
  * Keyed by roster name. Remove an entry if that member's photo is replaced.
  */
 const CROPS: Record<string, [number, number, number, number]> = {
-  "Chandhan K": [0.044, 0.32, 0.91, 0.405],
+  "Chandhan K": [0.08, 0.03, 0.84, 0.715],
   "Chinmayi L D": [0.27, 0.32, 0.5, 0.375],
   "Kaustubh G": [0.06, 0.02, 0.74, 0.424],
   "Rohan K": [0.155, 0.15, 0.62, 0.35],
