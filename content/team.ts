@@ -112,7 +112,7 @@ export const members: SeedMember[] = [
   m("CREATIVE", "MEMBER", "Anirudh C J"),
   m("CREATIVE", "CO_LEAD", "Chaya"),
 
-  m("SOCIAL", "LEAD", "Siri Mirje"),
+  m("SOCIAL", "LEAD", "Siri S Mirje"),
   m("SOCIAL", "CO_LEAD", "Sumedh"),
   m("SOCIAL", "MEMBER", "Vishnu Priya"),
   m("SOCIAL", "MEMBER", "Lekhana R Gowda"),

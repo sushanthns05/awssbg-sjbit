@@ -60,6 +60,11 @@ export const dataUpdates: DataUpdate[] = [
       await renameMember("Sri Nandhini", "Shrinadhini A S");
     },
   },
+  {
+    // Already renamed in admin on the live site; this brings any other database in step.
+    id: "2026-12-05-siri-s-mirje",
+    run: () => renameMember("Siri Mirje", "Siri S Mirje"),
+  },
 ];
 
 async function renameMember(from: string, to: string) {

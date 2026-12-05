@@ -56,7 +56,7 @@
         ]
       },
       {
-        "source": "/content-version.txt",
+        "source": "**/*.txt",
         "headers": [
           {
             "key": "Cache-Control",

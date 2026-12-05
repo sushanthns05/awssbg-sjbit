@@ -33,7 +33,7 @@ describe("one-time data updates", () => {
     expect(await isVolunteeringOpen()).toBe(true);
     expect(await applyDataUpdates()).toEqual(dataUpdates.map((u) => u.id));
     expect(await social()).toEqual([
-      ["Siri Mirje", "LEAD", false],
+      ["Siri S Mirje", "LEAD", false],
       ["Sumedh", "CO_LEAD", false],
       ["Vishnu Priya", "MEMBER", false],
     ]);

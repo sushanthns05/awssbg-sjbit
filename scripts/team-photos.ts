@@ -6,7 +6,7 @@
  *
  * File names look like "Rohan K[Member, Technical Team].jpeg": the part before "[" (or "(") is the name.
  * Names are matched to content/team.ts loosely (case, spaces, a middle initial or a one-letter
- * spelling difference), so "Chandan K" finds "Chandhan K" and "Siri S Mirje" finds "Siri Mirje".
+ * spelling difference), so "Chandan K" finds "Chandhan K" and "Sinchana" finds "Sinchana R".
  * Re-run it whenever photos are added or replaced; `npm run deploy:frontend` runs it for you.
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -39,7 +39,7 @@ const CROPS: Record<string, [number, number, number, number]> = {
   Sriram: [0.34, 0, 0.486, 0.85],
   "Siddanna S R": [0.15, 0, 0.7, 0.775],
   "Sinchana R": [0.105, 0.12, 0.8, 0.45],
-  "Siri Mirje": [0.267, 0.25, 0.5, 0.375],
+  "Siri S Mirje": [0.21, 0.235, 0.56, 0.42],
   Sumedh: [0.25, 0.1, 0.6, 0.45],
   "Yogesh R": [0.135, 0.06, 0.78, 0.527],
 };
