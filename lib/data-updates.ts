@@ -52,7 +52,21 @@ export const dataUpdates: DataUpdate[] = [
     id: "2026-12-04-add-sri-nandhini",
     run: () => addMemberIfMissing("OPERATIONS", "Sri Nandhini"),
   },
+  {
+    // Name spellings confirmed by the team (5 Dec 2026).
+    id: "2026-12-05-roster-name-fixes",
+    async run() {
+      await renameMember("Shriram", "Sriram");
+      await renameMember("Sri Nandhini", "Shrinadhini A S");
+    },
+  },
 ];
+
+async function renameMember(from: string, to: string) {
+  const db = store();
+  const member = (await db.listTeam()).find((m) => m.name.trim().toLowerCase() === from.toLowerCase());
+  if (member) await db.updateTeamMember(member.id, { ...teamInput(member), name: to });
+}
 
 async function addMemberIfMissing(team: "OPERATIONS" | "SOCIAL", name: string) {
   const db = store();

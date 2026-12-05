@@ -94,7 +94,7 @@ export const members: SeedMember[] = [
   m("TECHNICAL", "LEAD", "Sagar S"),
   m("TECHNICAL", "CO_LEAD", "Sushanth N S"),
   m("TECHNICAL", "MEMBER", "Yogesh R"),
-  m("TECHNICAL", "MEMBER", "Shriram"),
+  m("TECHNICAL", "MEMBER", "Sriram"),
   m("TECHNICAL", "MEMBER", "Sinchana R"),
   m("TECHNICAL", "MEMBER", "Pavan Raj"),
   m("TECHNICAL", "MEMBER", "Rohan K"),
@@ -122,5 +122,5 @@ export const members: SeedMember[] = [
   m("OPERATIONS", "MEMBER", "Lakshmi B"),
   m("OPERATIONS", "MEMBER", "Chandhan K"),
   m("OPERATIONS", "MEMBER", "Ankita V"),
-  m("OPERATIONS", "MEMBER", "Sri Nandhini"),
+  m("OPERATIONS", "MEMBER", "Shrinadhini A S"),
 ];

@@ -7,6 +7,7 @@ import type { TeamMember } from "@prisma/client";
 import { MemberCard } from "./member-card";
 import { facultyAdvisor, teams, tierLabels, type Tier } from "@/content/team";
 import { cn } from "@/lib/utils";
+import { teamPhotoFor } from "@/lib/team-photos";
 
 const TIER_ORDER: Tier[] = ["LEAD", "CO_LEAD", "MEMBER"];
 
@@ -14,7 +15,7 @@ const advisorCard = {
   id: "faculty-advisor",
   name: facultyAdvisor.name,
   title: facultyAdvisor.title,
-  photo: null,
+  photo: teamPhotoFor(facultyAdvisor.name),
   linkedin: null,
   github: null,
   email: null,
