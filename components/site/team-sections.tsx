@@ -57,7 +57,7 @@ export function TeamSections({ members }: { members: TeamMember[] }) {
 
   return (
     <Tabs.Root value={active} onValueChange={select}>
-      <Tabs.List aria-label="Team sections" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-2">
+      <Tabs.List aria-label="Team sections" className="-mx-2 -mt-2 flex gap-2 overflow-x-auto p-2">
         {sections.map((s) => (
           <Tabs.Trigger
             key={s.value}
