@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { Mail, UserPlus } from "lucide-react";
+import { ArrowUpRight, Mail, UserPlus } from "lucide-react";
 import type { TeamMember } from "@prisma/client";
 import { GithubIcon, LinkedinIcon } from "./brand-icons";
 import { cn, initials } from "@/lib/utils";
@@ -42,23 +42,23 @@ export function MemberCard({ m, size = "md", label }: { m: TeamMember; size?: "l
           </div>
         )}
         {links.length > 0 && (
-          <div className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-2 bg-gradient-to-t from-black/80 via-black/40 to-transparent px-3 pb-3 pt-10 opacity-100 transition duration-300 ease-out sm:translate-y-full sm:opacity-0 sm:group-focus-within:translate-y-0 sm:group-focus-within:opacity-100 sm:group-hover:translate-y-0 sm:group-hover:opacity-100">
+          <div className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-2 bg-gradient-to-t from-black/60 to-transparent px-3 pb-3 pt-8 opacity-100 transition duration-300 ease-out sm:translate-y-full sm:opacity-0 sm:group-focus-within:translate-y-0 sm:group-focus-within:opacity-100 sm:group-hover:translate-y-0 sm:group-hover:opacity-100">
             {links.map(({ href, label: l, text, Icon }) =>
               text ? (
-                // LinkedIn: a branded pill with a soft glow.
+                // LinkedIn: a quiet frosted pill with the LinkedIn badge; turns white on hover.
                 <a
                   key={href}
                   href={href}
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label={l}
-                  className="group/li relative inline-flex items-center gap-1.5 overflow-hidden rounded-full bg-gradient-to-r from-[#0A66C2] to-[#378FE9] py-1.5 pl-1.5 pr-3.5 text-xs font-semibold text-white shadow-lg shadow-[#0A66C2]/40 ring-1 ring-white/25 transition duration-300 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-[#378FE9]/50"
+                  className="group/li inline-flex h-9 items-center gap-2 rounded-full bg-black/45 pl-1.5 pr-3 text-xs font-medium tracking-wide text-white ring-1 ring-white/25 backdrop-blur-md transition duration-300 hover:-translate-y-0.5 hover:bg-white hover:text-ink"
                 >
-                  <span className="grid h-6 w-6 place-items-center rounded-full bg-white text-[#0A66C2] transition duration-300 group-hover/li:rotate-[-8deg] group-hover/li:scale-110">
+                  <span className="grid h-6 w-6 place-items-center rounded-md bg-[#0A66C2] text-white">
                     <Icon className="h-3.5 w-3.5" />
                   </span>
                   {text}
-                  <span aria-hidden className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/3 -skew-x-12 bg-white/30 blur-sm transition-all duration-700 group-hover/li:left-[120%]" />
+                  <ArrowUpRight className="h-3.5 w-3.5 opacity-60 transition duration-300 group-hover/li:translate-x-0.5 group-hover/li:-translate-y-0.5 group-hover/li:opacity-100" />
                 </a>
               ) : (
                 <a
@@ -67,7 +67,7 @@ export function MemberCard({ m, size = "md", label }: { m: TeamMember; size?: "l
                   target={href.startsWith("mailto:") ? undefined : "_blank"}
                   rel="noopener noreferrer"
                   aria-label={l}
-                  className="grid h-9 w-9 place-items-center rounded-full bg-white/15 text-white ring-1 ring-white/30 backdrop-blur-md transition duration-300 hover:-translate-y-0.5 hover:bg-white hover:text-ink"
+                  className="grid h-9 w-9 place-items-center rounded-full bg-black/45 text-white ring-1 ring-white/25 backdrop-blur-md transition duration-300 hover:-translate-y-0.5 hover:bg-white hover:text-ink"
                 >
                   <Icon className="h-4 w-4" />
                 </a>
