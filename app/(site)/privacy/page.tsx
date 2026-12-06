@@ -39,11 +39,14 @@ export default function PrivacyPage() {
           </div>
           <div>
             <h2>Who can see it</h2>
-            <p>Only the organising team&apos;s admins and check-in volunteers. We never sell your data or share it for advertising. Emails are delivered through a transactional email provider.</p>
+            <p>Only the organising team&apos;s admins and check-in volunteers. We never sell your data or share it for advertising. Emails are delivered by{" "}
+              <a href="https://www.brevo.com/legal/privacypolicy/" className="text-accent underline underline-offset-2" rel="noopener noreferrer" target="_blank">Brevo</a> (an email service based in France), which receives
+              your name and email address only to send the email. If an email bounces or is reported as spam, Brevo tells us and we stop emailing that address.</p>
           </div>
           <div>
             <h2>How long we keep it</h2>
-            <p>Registration data is kept for up to 12 months after the event for attendance records, then deleted. TODO: confirm the retention period with the faculty coordinator.</p>
+            <p>Registration data is kept for up to 12 months after the event for attendance records, then deleted. TODO: confirm the retention period with the faculty coordinator.
+              Copies of the emails we send you are kept for 30 days, so we can resend one if it goes missing, then deleted.</p>
           </div>
           <div>
             <h2>Your rights</h2>
