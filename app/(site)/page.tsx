@@ -19,7 +19,7 @@ import { VolunteerCta } from "@/components/site/volunteer-cta";
 import { SpeakersGrid } from "@/components/events/speakers-grid";
 import { AgendaTimeline } from "@/components/events/agenda-timeline";
 import { venueLine } from "@/lib/domain/event";
-import { RegisterButton, SeatsLeftText } from "@/components/events/live-bits";
+import { RegisterButton, RegistrationPill, SeatsLeftText } from "@/components/events/live-bits";
 import { formatDate, formatTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -42,6 +42,14 @@ export default async function HomePage() {
     if (!m.vacant) acc[m.team] = (acc[m.team] ?? 0) + 1;
     return acc;
   }, {});
+  const teamsWithPeople = Object.keys(teamCounts).filter((k) => k !== "LEADERSHIP").length;
+  // Real numbers only, and only once they say something: a single event or project isn't a stat yet.
+  const stats = [
+    { label: "Core builders", value: members, note: teamsWithPeople ? `across ${teamsWithPeople} teams` : "and growing", show: members > 0 },
+    { label: "Teams", value: teamsWithPeople, note: "tech, events, design, outreach, ops", show: teamsWithPeople > 1 },
+    { label: "Events", value: eventsCount, note: "and counting", show: eventsCount >= 2 },
+    { label: "Projects shipped", value: projectCount, note: "open source", show: projectCount >= 2 },
+  ].filter((s) => s.show);
 
   return (
     <>
@@ -73,11 +81,26 @@ export default async function HomePage() {
           </Reveal>
           <Reveal delay={0.24} className="mt-10 flex flex-wrap items-center gap-3">
             <Magnetic>
-              <Button asChild size="lg">
-                <Link href={event ? `/events/${event.slug}/register` : "/events"}>
-                  Register for Launch Event <ArrowRight className="h-4 w-4" />
-                </Link>
-              </Button>
+              {event?.hasRegistration ? (
+                <RegisterButton
+                  slug={event.slug}
+                  size="lg"
+                  labels={{ register: "Register for the Launch Event", waitlist: "Join the waitlist" }}
+                  closed={
+                    <Button asChild size="lg">
+                      <Link href={`/events/${event.slug}`}>
+                        See the Launch Event <ArrowRight className="h-4 w-4" />
+                      </Link>
+                    </Button>
+                  }
+                />
+              ) : (
+                <Button asChild size="lg">
+                  <Link href={event ? `/events/${event.slug}` : "/events"}>
+                    {event ? `See ${event.title}` : "See our events"} <ArrowRight className="h-4 w-4" />
+                  </Link>
+                </Button>
+              )}
             </Magnetic>
             <Magnetic>
               <Button asChild size="lg" variant="secondary">
@@ -95,6 +118,7 @@ export default async function HomePage() {
                 <p>
                   {formatDate(event.startsAt)} · {formatTime(event.startsAt)} IST
                 </p>
+                {event.hasRegistration && <RegistrationPill slug={event.slug} long className="mt-2" />}
               </div>
             </Reveal>
           )}
@@ -132,13 +156,10 @@ export default async function HomePage() {
       )}
 
       {/* ---------------- Stats ---------------- */}
+      {stats.length > 0 && (
       <section className="container py-16" aria-label="Community in numbers">
-        <Stagger className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          {[
-            { label: "Core builders", value: members, note: "across five teams" },
-            { label: "Events", value: eventsCount, note: "and counting" },
-            { label: "Projects shipped", value: projectCount, note: "open source" },
-          ].map((s) => (
+        <Stagger className={cn("grid grid-cols-1 gap-4", stats.length === 2 && "sm:grid-cols-2", stats.length === 3 && "sm:grid-cols-3", stats.length >= 4 && "sm:grid-cols-2 lg:grid-cols-4")}>
+          {stats.map((s) => (
             <StaggerItem key={s.label} className="glass p-6">
               <p className="label-mono">{s.label}</p>
               <p className="mt-3 font-display text-5xl font-semibold">
@@ -149,6 +170,7 @@ export default async function HomePage() {
           ))}
         </Stagger>
       </section>
+      )}
 
       {/* ---------------- Built for Builders (bento) ---------------- */}
       <Section>
