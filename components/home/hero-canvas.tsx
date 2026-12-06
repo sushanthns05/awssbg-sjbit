@@ -5,7 +5,11 @@ import { useEffect, useRef } from "react";
 type Node = { x: number; y: number; vx: number; vy: number; r: number; hue: number };
 const HUES = [36, 280, 188]; // orange, violet, cyan
 
-/** A drifting "cloud node" network. Pauses off-screen and renders a single still frame for reduced motion. */
+/**
+ * A drifting "cloud node" network. Decorative, so it starts only once the page has loaded and the
+ * browser is idle (it used to compete with the page's own startup), uses fewer nodes on small
+ * screens, pauses off-screen and in background tabs, and draws one still frame for reduced motion.
+ */
 export function HeroCanvas() {
   const ref = useRef<HTMLCanvasElement>(null);
 
@@ -29,7 +33,8 @@ export function HeroCanvas() {
       canvas.width = w * dpr;
       canvas.height = h * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const count = Math.round(Math.min(90, (w * h) / 16000));
+      // Line checks grow with the square of the node count: keep phones light.
+      const count = Math.round(Math.min(w < 640 ? 28 : 70, (w * h) / 16000));
       nodes = Array.from({ length: count }, () => ({
         x: Math.random() * w,
         y: Math.random() * h,
@@ -80,13 +85,23 @@ export function HeroCanvas() {
       if (visible) raf = requestAnimationFrame(tick);
     };
 
-    resize();
-    if (reduce) draw();
-    else raf = requestAnimationFrame(tick);
+    let started = false;
+    const start = () => {
+      if (started) return;
+      started = true;
+      resize();
+      if (reduce) draw();
+      else raf = requestAnimationFrame(tick);
+    };
+    const idle = (cb: () => void) =>
+      typeof window.requestIdleCallback === "function" ? window.requestIdleCallback(cb, { timeout: 3000 }) : setTimeout(cb, 1500);
+    const whenLoaded = () => idle(start);
+    if (document.readyState === "complete") whenLoaded();
+    else window.addEventListener("load", whenLoaded, { once: true });
 
     const io = new IntersectionObserver(([entry]) => {
-      visible = !!entry?.isIntersecting;
-      if (visible && !reduce) {
+      visible = !!entry?.isIntersecting && !document.hidden;
+      if (visible && started && !reduce) {
         cancelAnimationFrame(raf);
         raf = requestAnimationFrame(tick);
       }
@@ -98,14 +113,17 @@ export function HeroCanvas() {
       pointer.y = e.clientY - r.top;
     };
     const onResize = () => {
+      if (!started) return;
       resize();
       if (reduce) draw();
     };
     window.addEventListener("resize", onResize);
     window.addEventListener("pointermove", onMove, { passive: true });
     return () => {
+      started = true; // a pending idle callback must not start a canvas that is being torn down
       cancelAnimationFrame(raf);
       io.disconnect();
+      window.removeEventListener("load", whenLoaded);
       window.removeEventListener("resize", onResize);
       window.removeEventListener("pointermove", onMove);
     };

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, CalendarDays, Clock, Hammer, Globe2, GitBranch, BadgeCheck, Zap, MapPin, Users } from "lucide-react";
 import { HeroCanvas } from "@/components/home/hero-canvas";
@@ -24,6 +25,8 @@ import { formatDate, formatTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export const revalidate = 60;
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 const pillarIcons = { Hammer, Globe2, Github: GitBranch, BadgeCheck, Zap } as const;
 
@@ -59,10 +62,10 @@ export default async function HomePage() {
         <div className="absolute inset-0 -z-10 opacity-80" aria-hidden>
           <HeroCanvas />
         </div>
-        <div className="absolute -top-48 left-1/2 -z-10 h-[38rem] w-[70rem] -translate-x-1/2 animate-gradient-pan rounded-full bg-[linear-gradient(110deg,rgba(255,153,0,.22),rgba(172,73,252,.2),rgba(34,211,238,.16))] bg-[length:200%_200%] blur-3xl" aria-hidden />
+        <div className="absolute -top-48 left-1/2 -z-10 h-[38rem] w-[70rem] -translate-x-1/2 rounded-full bg-[linear-gradient(110deg,rgba(255,153,0,.22),rgba(172,73,252,.2),rgba(34,211,238,.16))] blur-3xl" aria-hidden />
 
         <div className="container">
-          <Reveal>
+          <div className="hero-in">
             <p className="label-mono inline-flex items-center gap-2 rounded-full border border-line/80 bg-card/60 px-3 py-1.5 backdrop-blur">
               <span className="relative flex h-2 w-2">
                 <span className="absolute inline-flex h-full w-full animate-pulse-ring rounded-full bg-brand" />
@@ -70,16 +73,15 @@ export default async function HomePage() {
               </span>
               {hero.eyebrow}
             </p>
-          </Reveal>
-          <Reveal delay={0.08}>
+          </div>
+          <div className="hero-in [animation-delay:60ms]">
             <h1 className="mt-7 max-w-5xl text-[2.75rem] font-semibold leading-[1.02] sm:text-7xl lg:text-[5.5rem]">
-              {hero.headlineStart} <span className="text-gradient animate-gradient-pan">{hero.headlineGradient}</span> {hero.headlineEnd}
+              {hero.headlineStart} <span className="text-gradient lg:animate-gradient-pan">{hero.headlineGradient}</span> {hero.headlineEnd}
             </h1>
-          </Reveal>
-          <Reveal delay={0.16}>
-            <p className="mt-7 max-w-2xl text-lg leading-relaxed text-muted sm:text-xl">{hero.sub}</p>
-          </Reveal>
-          <Reveal delay={0.24} className="mt-10 flex flex-wrap items-center gap-3">
+          </div>
+          {/* The largest text in view (LCP): painted immediately, no entrance animation. */}
+          <p className="mt-7 max-w-2xl text-lg leading-relaxed text-muted sm:text-xl">{hero.sub}</p>
+          <div className="hero-in mt-10 flex flex-wrap items-center gap-3 [animation-delay:120ms]">
             <Magnetic>
               {event?.hasRegistration ? (
                 <RegisterButton
@@ -108,10 +110,10 @@ export default async function HomePage() {
               </Button>
             </Magnetic>
             {event && <AddToCalendar {...calendarFor(event)} size="lg" variant="ghost" />}
-          </Reveal>
+          </div>
 
           {event && (
-            <Reveal delay={0.32} className="mt-14 flex flex-col gap-5 sm:flex-row sm:items-end sm:gap-8">
+            <div className="hero-in mt-14 flex flex-col gap-5 [animation-delay:180ms] sm:flex-row sm:items-end sm:gap-8">
               <Countdown target={event.startsAt.toISOString()} endsAt={event.endsAt.toISOString()} />
               <div className="text-sm text-muted">
                 <p className="font-medium text-fg">{event.title}</p>
@@ -120,7 +122,7 @@ export default async function HomePage() {
                 </p>
                 {event.hasRegistration && <RegistrationPill slug={event.slug} long className="mt-2" />}
               </div>
-            </Reveal>
+            </div>
           )}
         </div>
       </section>

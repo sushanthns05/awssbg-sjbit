@@ -95,6 +95,16 @@
     -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 30%, #000 40%, transparent 100%);
     mask-image: radial-gradient(ellipse 80% 60% at 50% 30%, #000 40%, transparent 100%);
   }
+  /* Above-the-fold entrance done in CSS, so content shows at first paint without waiting for JavaScript. */
+  .hero-in {
+    animation: hero-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  @keyframes hero-in {
+    from {
+      opacity: 0.001;
+      transform: translateY(16px);
+    }
+  }
   .noise::after {
     content: "";
     position: absolute;
