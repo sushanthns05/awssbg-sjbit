@@ -9,6 +9,8 @@
     --muted: 74 85 106;
     --card: 255 255 255;
     --line: 220 225 235;
+    /* Form field borders need 3:1 against the page (WCAG 1.4.11); --line is only for dividers. */
+    --field-line: 129 133 142;
     /* Orange is too light for text on white; a deeper shade keeps WCAG AA. */
     --accent: 168 84 0;
     --grid: 11 18 32;
@@ -20,6 +22,7 @@
     --muted: 156 166 186;
     --card: 11 16 29;
     --line: 30 40 66;
+    --field-line: 95 99 105;
     --accent: 255 153 0;
     --grid: 255 255 255;
     color-scheme: dark;
@@ -101,7 +104,7 @@
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   }
   .field {
-    @apply w-full rounded-xl border border-line bg-bg/60 px-3.5 py-2.5 text-[15px] text-fg placeholder:text-muted/70 transition focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30 disabled:opacity-60;
+    @apply w-full rounded-xl border border-[rgb(var(--field-line))] bg-bg/60 px-3.5 py-2.5 text-[15px] text-fg placeholder:text-muted transition focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30 disabled:opacity-60;
   }
   .field[aria-invalid="true"] {
     @apply border-red-500 focus:ring-red-500/30;

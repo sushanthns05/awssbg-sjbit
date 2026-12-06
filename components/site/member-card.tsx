@@ -53,7 +53,7 @@ export function MemberCard({ m, size = "md", label }: { m: TeamMember; size?: "l
                   rel="noopener noreferrer"
                   aria-label={l}
                   title="LinkedIn"
-                  className="grid h-9 w-9 place-items-center rounded-xl bg-[#0A66C2] text-white shadow-md shadow-black/30 ring-1 ring-white/30 transition duration-300 hover:-translate-y-0.5 hover:scale-105 hover:bg-[#0B74DB] hover:ring-white/60"
+                  className="grid h-11 w-11 place-items-center rounded-xl bg-[#0A66C2] sm:h-9 sm:w-9 text-white shadow-md shadow-black/30 ring-1 ring-white/30 transition duration-300 hover:-translate-y-0.5 hover:scale-105 hover:bg-[#0B74DB] hover:ring-white/60"
                 >
                   <Icon className="h-[18px] w-[18px]" />
                 </a>
@@ -64,7 +64,7 @@ export function MemberCard({ m, size = "md", label }: { m: TeamMember; size?: "l
                   target={href.startsWith("mailto:") ? undefined : "_blank"}
                   rel="noopener noreferrer"
                   aria-label={l}
-                  className="grid h-9 w-9 place-items-center rounded-full bg-black/45 text-white ring-1 ring-white/25 backdrop-blur-md transition duration-300 hover:-translate-y-0.5 hover:bg-white hover:text-ink"
+                  className="grid h-11 w-11 place-items-center rounded-full bg-black/45 sm:h-9 sm:w-9 text-white ring-1 ring-white/25 backdrop-blur-md transition duration-300 hover:-translate-y-0.5 hover:bg-white hover:text-ink"
                 >
                   <Icon className="h-4 w-4" />
                 </a>

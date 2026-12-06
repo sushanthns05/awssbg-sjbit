@@ -13,7 +13,7 @@ export function ThemeToggle() {
     <button
       type="button"
       onClick={() => setTheme(dark ? "light" : "dark")}
-      className="grid h-10 w-10 place-items-center rounded-full border border-line text-muted transition hover:border-brand/60 hover:text-fg"
+      className="grid h-11 w-11 place-items-center rounded-full border border-line text-muted transition hover:border-brand/60 hover:text-fg"
       aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
     >
       {dark ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}

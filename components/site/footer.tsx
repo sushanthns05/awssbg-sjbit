@@ -46,26 +46,26 @@ export function Footer() {
         </div>
         <div>
           <p className="label-mono mb-4">Explore</p>
-          <ul className="space-y-2.5 text-sm">
+          <ul className="text-sm sm:space-y-2.5">
             {nav.map((n) => (
               <li key={n.href}>
-                <Link href={n.href} className="text-muted transition hover:text-fg">
+                <Link href={n.href} className="inline-flex min-h-11 items-center text-muted transition hover:text-fg sm:min-h-0">
                   {n.label}
                 </Link>
               </li>
             ))}
             <li>
-              <Link href="/volunteer" className="text-muted transition hover:text-fg">
+              <Link href="/volunteer" className="inline-flex min-h-11 items-center text-muted transition hover:text-fg sm:min-h-0">
                 Volunteer
               </Link>
             </li>
             <li>
-              <Link href="/faq" className="text-muted transition hover:text-fg">
+              <Link href="/faq" className="inline-flex min-h-11 items-center text-muted transition hover:text-fg sm:min-h-0">
                 FAQ
               </Link>
             </li>
             <li>
-              <Link href="/privacy" className="text-muted transition hover:text-fg">
+              <Link href="/privacy" className="inline-flex min-h-11 items-center text-muted transition hover:text-fg sm:min-h-0">
                 Privacy Policy
               </Link>
             </li>

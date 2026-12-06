@@ -34,12 +34,12 @@ export function ProjectCard({ project }: { project: Project }) {
         <span className="truncate text-muted">{contributors.filter((c) => c !== "TODO").join(", ") || "Contributors coming soon"}</span>
         <span className="flex shrink-0 gap-1">
           {gh && (
-            <a href={gh} target="_blank" rel="noopener noreferrer" aria-label={`${project.title} on GitHub`} className="grid h-9 w-9 place-items-center rounded-full border border-line hover:border-brand/60">
+            <a href={gh} target="_blank" rel="noopener noreferrer" aria-label={`${project.title} on GitHub`} className="grid h-11 w-11 place-items-center rounded-full border border-line hover:border-brand/60 sm:h-9 sm:w-9">
               <GithubIcon className="h-4 w-4" />
             </a>
           )}
           {demo && (
-            <a href={demo} target="_blank" rel="noopener noreferrer" aria-label={`${project.title} live demo`} className="grid h-9 w-9 place-items-center rounded-full border border-line hover:border-brand/60">
+            <a href={demo} target="_blank" rel="noopener noreferrer" aria-label={`${project.title} live demo`} className="grid h-11 w-11 place-items-center rounded-full border border-line hover:border-brand/60 sm:h-9 sm:w-9">
               <ExternalLink className="h-4 w-4" />
             </a>
           )}

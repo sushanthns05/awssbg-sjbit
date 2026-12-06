@@ -15,10 +15,11 @@ export const buttonVariants = cva(
         success: "bg-emerald-600 text-white hover:bg-emerald-500",
       },
       size: {
-        sm: "h-9 px-4 text-sm",
+        // 44px tall on touch screens (tap target), compact from the sm breakpoint up.
+        sm: "h-11 px-4 text-sm sm:h-9",
         md: "h-11 px-5 text-[15px]",
         lg: "h-12 px-7 text-base",
-        icon: "h-10 w-10",
+        icon: "h-11 w-11",
       },
     },
     defaultVariants: { variant: "primary", size: "md" },

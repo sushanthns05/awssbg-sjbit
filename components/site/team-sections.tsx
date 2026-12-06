@@ -63,7 +63,7 @@ export function TeamSections({ members }: { members: TeamMember[] }) {
             key={s.value}
             value={s.value}
             className={cn(
-              "shrink-0 rounded-full border border-line px-4 py-2 text-sm font-medium text-muted transition",
+              "min-h-11 shrink-0 rounded-full border border-line px-4 py-2 text-sm font-medium text-muted transition",
               "hover:border-fg/30 hover:text-fg data-[state=active]:border-brand data-[state=active]:bg-brand data-[state=active]:text-ink",
             )}
           >

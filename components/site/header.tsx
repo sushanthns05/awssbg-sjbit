@@ -69,7 +69,7 @@ export function Header() {
           <EventCta slug={launchEvent.slug} size="sm" className="hidden sm:inline-flex" />
           <button
             type="button"
-            className="grid h-10 w-10 place-items-center rounded-full border border-line lg:hidden"
+            className="grid h-11 w-11 place-items-center rounded-full border border-line lg:hidden"
             aria-expanded={open}
             aria-controls="mobile-nav"
             aria-label={open ? "Close menu" : "Open menu"}
