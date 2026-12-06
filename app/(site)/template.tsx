@@ -1,12 +1,9 @@
-"use client";
-
-import { motion } from "framer-motion";
-
-/** Smooth page transition between public routes. */
+/**
+ * Page transition between public routes. A CSS entrance (see .page-in in globals.css) rather than a
+ * JavaScript one: the page is visible from the first paint (it used to stay at opacity 0 until
+ * hydration, which delayed every page's largest paint by seconds and left it blank without JS).
+ * The template remounts on each navigation, so the entrance replays when moving between pages.
+ */
 export default function Template({ children }: { children: React.ReactNode }) {
-  return (
-    <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}>
-      {children}
-    </motion.div>
-  );
+  return <div className="page-in">{children}</div>;
 }
