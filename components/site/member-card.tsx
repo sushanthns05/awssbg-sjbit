@@ -42,7 +42,8 @@ export function MemberCard({ m, size = "md", label }: { m: TeamMember; size?: "l
           </div>
         )}
         {links.length > 0 && (
-          <div className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-2 bg-gradient-to-t from-black/60 to-transparent px-3 pb-3 pt-8 opacity-100 transition duration-300 ease-out sm:translate-y-full sm:opacity-0 sm:group-focus-within:translate-y-0 sm:group-focus-within:opacity-100 sm:group-hover:translate-y-0 sm:group-hover:opacity-100">
+          // Tablets and up: the links slide in over the photo on hover/focus. Phones get the row under the name instead.
+          <div className="absolute inset-x-0 bottom-0 hidden translate-y-full items-center justify-center gap-2 bg-gradient-to-t from-black/60 to-transparent px-3 pb-3 pt-8 opacity-0 transition duration-300 ease-out group-focus-within:translate-y-0 group-focus-within:opacity-100 group-hover:translate-y-0 group-hover:opacity-100 sm:flex">
             {links.map(({ href, label: l, brand, Icon }) =>
               brand ? (
                 // LinkedIn: just the badge, in LinkedIn blue.
@@ -53,7 +54,7 @@ export function MemberCard({ m, size = "md", label }: { m: TeamMember; size?: "l
                   rel="noopener noreferrer"
                   aria-label={l}
                   title="LinkedIn"
-                  className="grid h-11 w-11 place-items-center rounded-xl bg-[#0A66C2] sm:h-9 sm:w-9 text-white shadow-md shadow-black/30 ring-1 ring-white/30 transition duration-300 hover:-translate-y-0.5 hover:scale-105 hover:bg-[#0B74DB] hover:ring-white/60"
+                  className="grid h-9 w-9 place-items-center rounded-xl bg-[#0A66C2] text-white shadow-md shadow-black/30 ring-1 ring-white/30 transition duration-300 hover:-translate-y-0.5 hover:scale-105 hover:bg-[#0B74DB] hover:ring-white/60"
                 >
                   <Icon className="h-[18px] w-[18px]" />
                 </a>
@@ -64,7 +65,7 @@ export function MemberCard({ m, size = "md", label }: { m: TeamMember; size?: "l
                   target={href.startsWith("mailto:") ? undefined : "_blank"}
                   rel="noopener noreferrer"
                   aria-label={l}
-                  className="grid h-11 w-11 place-items-center rounded-full bg-black/45 sm:h-9 sm:w-9 text-white ring-1 ring-white/25 backdrop-blur-md transition duration-300 hover:-translate-y-0.5 hover:bg-white hover:text-ink"
+                  className="grid h-9 w-9 place-items-center rounded-full bg-black/45 text-white ring-1 ring-white/25 backdrop-blur-md transition duration-300 hover:-translate-y-0.5 hover:bg-white hover:text-ink"
                 >
                   <Icon className="h-4 w-4" />
                 </a>
@@ -82,6 +83,28 @@ export function MemberCard({ m, size = "md", label }: { m: TeamMember; size?: "l
             </span>
           ))}
         </p>
+        {links.length > 0 && (
+          // Phones: small icons under the name, so nothing sits on the photo.
+          <div className="mt-3 flex items-center justify-center gap-1 sm:hidden">
+            {links.map(({ href, label: l, brand, Icon }) => (
+              <a
+                key={href}
+                href={href}
+                target={href.startsWith("mailto:") ? undefined : "_blank"}
+                rel="noopener noreferrer"
+                aria-label={l}
+                className={cn(
+                  "grid h-11 w-11 place-items-center rounded-full transition active:scale-95",
+                  brand ? "text-[#0A66C2] dark:text-[#4C9BE8]" : "text-muted hover:text-fg",
+                )}
+              >
+                <span className={cn("grid h-8 w-8 place-items-center rounded-full border", brand ? "border-[#0A66C2]/35 bg-[#0A66C2]/10" : "border-line bg-fg/5")}>
+                  <Icon className="h-4 w-4" />
+                </span>
+              </a>
+            ))}
+          </div>
+        )}
       </div>
     </article>
   );
