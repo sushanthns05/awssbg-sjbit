@@ -45,6 +45,17 @@ describe("one-time data updates", () => {
     expect(await isVolunteeringOpen()).toBe(false);
   });
 
+  it("adds shared LinkedIn profiles without replacing a link set in admin", async () => {
+    await oldSocialRoster();
+    const vishnu = (await store().listTeam()).find((m) => m.name === "Vishnu Priya")!;
+    await store().updateTeamMember(vishnu.id, { ...vishnu, linkedin: "https://www.linkedin.com/in/set-in-admin" });
+    await applyDataUpdates();
+    const team = await store().listTeam();
+    expect(team.find((m) => m.name === "Siri S Mirje")?.linkedin).toBe("https://www.linkedin.com/in/siri-s-mirje-4177832a9");
+    expect(team.find((m) => m.name === "Vishnu Priya")?.linkedin).toBe("https://www.linkedin.com/in/set-in-admin");
+    expect(team.find((m) => m.name === "Sumedh")?.linkedin).toBeNull();
+  });
+
   it("runs each update only once, so later admin changes stick", async () => {
     await oldSocialRoster();
     await applyDataUpdates();

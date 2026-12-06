@@ -4,7 +4,7 @@
  * Phone numbers from the roster are intentionally NOT stored or published.
  *
  * Photos come from the /Pictures folder via `npm run team:photos` (see lib/team-photos.ts).
- * TODO: LinkedIn and GitHub links for each member.
+ * LinkedIn links: `linkedinProfiles` below (tracking parameters removed). Add more in /admin/team.
  */
 export type TeamKey = "LEADERSHIP" | "TECHNICAL" | "EVENTS_PR" | "CREATIVE" | "SOCIAL" | "OPERATIONS";
 export type Tier = "LEADER" | "LEAD" | "CO_LEAD" | "MEMBER";
@@ -81,7 +81,33 @@ export function memberTitle(team: TeamKey, tier: Tier) {
   return tier === "LEADER" ? "Student Leader, AWS SBG SJBIT" : `${tierLabels[tier]}, ${teamName}`;
 }
 
-const m = (team: TeamKey, tier: Tier, name: string, vacant = false): SeedMember => ({ name, team, tier, title: memberTitle(team, tier), vacant });
+/** LinkedIn profiles members shared (6 Dec 2026), keyed by roster name. */
+export const linkedinProfiles: Record<string, string> = {
+  "Sagar S": "https://www.linkedin.com/in/sagar-s-0a450433a",
+  "Sushanth N S": "https://www.linkedin.com/in/sushanth-ns-7a68a9337",
+  "Pavan Raj": "https://www.linkedin.com/in/pavanrajn",
+  "Rohan K": "https://www.linkedin.com/in/rohan-k-4088053b8",
+  "Tharun R": "https://www.linkedin.com/in/tharun-r-856999332",
+  "Chinmayi L D": "https://www.linkedin.com/in/chinmayi-l-d-10303a344",
+  "Ganesh J": "https://www.linkedin.com/in/ganesh-j-148a58438",
+  "C K Renu Sharvari": "https://www.linkedin.com/in/c-k-renu-sharvari-30144243a",
+  // Shared as a link to one of her posts; this is the profile that post belongs to.
+  "Dhanyashree M": "https://www.linkedin.com/in/dhanyashree-m-10324b337",
+  "Deekshitha J A": "https://www.linkedin.com/in/deekshitha-j-a-2a86673b9",
+  "Siri S Mirje": "https://www.linkedin.com/in/siri-s-mirje-4177832a9",
+  "Vishnu Priya": "https://www.linkedin.com/in/vishnu-priya-v-4058b7330",
+  "Ashish Marpalli": "https://www.linkedin.com/in/ashish-marpalli-801ba2320",
+  "Samith V": "https://www.linkedin.com/in/samith-v-966a68410",
+};
+
+const m = (team: TeamKey, tier: Tier, name: string, vacant = false): SeedMember => ({
+  name,
+  team,
+  tier,
+  title: memberTitle(team, tier),
+  vacant,
+  ...(linkedinProfiles[name] ? { linkedin: linkedinProfiles[name] } : {}),
+});
 
 export const members: SeedMember[] = [
   {
@@ -106,7 +132,7 @@ export const members: SeedMember[] = [
   m("EVENTS_PR", "MEMBER", "C K Renu Sharvari"),
   m("EVENTS_PR", "MEMBER", "Dhanyashree M"),
 
-  m("CREATIVE", "LEAD", "Deekshitha"),
+  m("CREATIVE", "LEAD", "Deekshitha J A"),
   m("CREATIVE", "MEMBER", "Jashwanth"),
   m("CREATIVE", "MEMBER", "Keerthi Tukaram"),
   m("CREATIVE", "MEMBER", "Anirudh C J"),

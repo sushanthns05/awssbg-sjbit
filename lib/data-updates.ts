@@ -1,5 +1,5 @@
 import { store, type TeamMember } from "@/lib/data";
-import { memberTitle } from "@/content/team";
+import { linkedinProfiles, memberTitle } from "@/content/team";
 import { setVolunteeringOpen } from "@/lib/services/volunteers";
 
 /**
@@ -64,6 +64,19 @@ export const dataUpdates: DataUpdate[] = [
     // Already renamed in admin on the live site; this brings any other database in step.
     id: "2026-12-05-siri-s-mirje",
     run: () => renameMember("Siri Mirje", "Siri S Mirje"),
+  },
+  {
+    // LinkedIn profiles the members shared. Fills only members without a link, so links set in admin stay.
+    id: "2026-12-06-linkedin-profiles",
+    async run() {
+      const db = store();
+      const key = (s: string) => s.toLowerCase().replace(/[^a-z]/g, "");
+      const links = new Map(Object.entries(linkedinProfiles).map(([name, url]) => [key(name), url]));
+      for (const member of await db.listTeam()) {
+        const url = links.get(key(member.name));
+        if (url && !member.linkedin) await db.updateTeamMember(member.id, { ...teamInput(member), linkedin: url });
+      }
+    },
   },
 ];
 

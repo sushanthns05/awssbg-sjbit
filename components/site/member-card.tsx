@@ -26,10 +26,10 @@ export function MemberCard({ m, size = "md", label }: { m: TeamMember; size?: "l
   }
   const g = gradients[m.name.length % gradients.length];
   const links = [
-    m.linkedin && { href: m.linkedin, label: `${m.name} on LinkedIn`, Icon: LinkedinIcon },
+    m.linkedin && { href: m.linkedin, label: `${m.name} on LinkedIn`, text: "LinkedIn", Icon: LinkedinIcon },
     m.github && { href: m.github, label: `${m.name} on GitHub`, Icon: GithubIcon },
     m.email && { href: `mailto:${m.email}`, label: `Email ${m.name}`, Icon: Mail },
-  ].filter(Boolean) as { href: string; label: string; Icon: React.ComponentType<{ className?: string }> }[];
+  ].filter(Boolean) as { href: string; label: string; text?: string; Icon: React.ComponentType<{ className?: string }> }[];
 
   return (
     <article className={cn("glass glow-hover group relative overflow-hidden", size === "lg" ? "p-7" : "p-5")}>
@@ -42,12 +42,37 @@ export function MemberCard({ m, size = "md", label }: { m: TeamMember; size?: "l
           </div>
         )}
         {links.length > 0 && (
-          <div className="absolute inset-x-0 bottom-0 flex justify-center gap-2 bg-gradient-to-t from-black/70 to-transparent p-3 opacity-100 transition duration-300 sm:translate-y-full sm:opacity-0 sm:group-focus-within:translate-y-0 sm:group-focus-within:opacity-100 sm:group-hover:translate-y-0 sm:group-hover:opacity-100">
-            {links.map(({ href, label: l, Icon }) => (
-              <a key={href} href={href} target={href.startsWith("mailto:") ? undefined : "_blank"} rel="noopener noreferrer" aria-label={l} className="grid h-9 w-9 place-items-center rounded-full bg-white/90 text-ink transition hover:bg-brand">
-                <Icon className="h-4 w-4" />
-              </a>
-            ))}
+          <div className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-2 bg-gradient-to-t from-black/80 via-black/40 to-transparent px-3 pb-3 pt-10 opacity-100 transition duration-300 ease-out sm:translate-y-full sm:opacity-0 sm:group-focus-within:translate-y-0 sm:group-focus-within:opacity-100 sm:group-hover:translate-y-0 sm:group-hover:opacity-100">
+            {links.map(({ href, label: l, text, Icon }) =>
+              text ? (
+                // LinkedIn: a branded pill with a soft glow.
+                <a
+                  key={href}
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={l}
+                  className="group/li relative inline-flex items-center gap-1.5 overflow-hidden rounded-full bg-gradient-to-r from-[#0A66C2] to-[#378FE9] py-1.5 pl-1.5 pr-3.5 text-xs font-semibold text-white shadow-lg shadow-[#0A66C2]/40 ring-1 ring-white/25 transition duration-300 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-[#378FE9]/50"
+                >
+                  <span className="grid h-6 w-6 place-items-center rounded-full bg-white text-[#0A66C2] transition duration-300 group-hover/li:rotate-[-8deg] group-hover/li:scale-110">
+                    <Icon className="h-3.5 w-3.5" />
+                  </span>
+                  {text}
+                  <span aria-hidden className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/3 -skew-x-12 bg-white/30 blur-sm transition-all duration-700 group-hover/li:left-[120%]" />
+                </a>
+              ) : (
+                <a
+                  key={href}
+                  href={href}
+                  target={href.startsWith("mailto:") ? undefined : "_blank"}
+                  rel="noopener noreferrer"
+                  aria-label={l}
+                  className="grid h-9 w-9 place-items-center rounded-full bg-white/15 text-white ring-1 ring-white/30 backdrop-blur-md transition duration-300 hover:-translate-y-0.5 hover:bg-white hover:text-ink"
+                >
+                  <Icon className="h-4 w-4" />
+                </a>
+              ),
+            )}
           </div>
         )}
       </div>
