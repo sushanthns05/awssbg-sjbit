@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { requireAdminPage } from "@/lib/auth";
 import { countUnreadMessages } from "@/lib/repo/content";
+import { drainInBackground } from "@/lib/email/outbox";
 import { AdminNav } from "@/components/admin/nav";
 import { ToastProvider } from "@/components/admin/toast";
 import { Logo } from "@/components/site/logo";
@@ -12,6 +13,8 @@ export const dynamic = "force-dynamic";
 
 export default async function PanelLayout({ children }: { children: React.ReactNode }) {
   const admin = await requireAdminPage();
+  // GitHub's hourly schedule is unreliable, so admin visits also send queued email retries.
+  drainInBackground();
   const unread = admin.role === "SUPERADMIN" ? await countUnreadMessages() : 0;
   return (
     <ToastProvider>
