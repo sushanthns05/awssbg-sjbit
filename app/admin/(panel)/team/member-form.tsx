@@ -29,9 +29,16 @@ export function MemberForm({ m }: { m?: TeamMember }) {
             JPG, PNG or WebP, up to 4 MB. Cropped to a square around the face. {m?.photo ? "Leave empty to keep the current photo." : ""}
           </span>
         </label>
-        <Input label="LinkedIn URL" name="linkedin" type="url" defaultValue={m?.linkedin ?? ""} />
-        <Input label="GitHub URL" name="github" type="url" defaultValue={m?.github ?? ""} />
-        <Input label="Public email (optional)" name="email" type="email" defaultValue={m?.email ?? ""} hint="Shown on the team page" />
+        <Input
+          label="LinkedIn profile"
+          name="linkedin"
+          inputMode="url"
+          placeholder="linkedin.com/in/…"
+          defaultValue={m?.linkedin ?? ""}
+          hint="Shown as a LinkedIn button on their photo"
+        />
+        <Input label="GitHub URL" name="github" inputMode="url" placeholder="github.com/…" defaultValue={m?.github ?? ""} />
+        {m?.email && <Input label="Public email" name="email" type="email" defaultValue={m.email} hint="Shown on the team page. Clear it to remove." />}
         <Input label="Order" name="order" type="number" min={0} defaultValue={m?.order ?? 0} />
       </div>
       <Check name="vacant" label="Vacant slot (shown as “Open position”)" defaultChecked={m?.vacant} />

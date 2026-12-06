@@ -230,6 +230,7 @@ export async function deleteEventAction(id: string) {
 export async function saveTeamMemberAction(id: string | null, fd: FormData) {
   return run(async () => {
     const admin = await requireAdmin("SUPERADMIN");
+    const existing = id ? (await content.listTeamMembers()).find((m) => m.id === id) : undefined;
     const d = teamMemberSchema.parse({
       name: str(fd, "name"),
       team: str(fd, "team"),
@@ -238,14 +239,15 @@ export async function saveTeamMemberAction(id: string | null, fd: FormData) {
       photo: "",
       linkedin: str(fd, "linkedin"),
       github: str(fd, "github"),
-      email: str(fd, "email"),
+      // The form only shows the email field for a member who already has a public email (the Student Leader).
+      email: fd.has("email") ? str(fd, "email") : existing?.email ?? "",
       vacant: bool(fd, "vacant"),
       order: str(fd, "order") || 0,
     });
     // Photo: a new upload wins, "remove" clears it, otherwise the current photo is kept.
     const file = fd.get("photoFile");
     const uploaded = file instanceof File && file.size > 0 ? await speakerService.processSpeakerPhoto(file) : null;
-    const current = id ? (await content.listTeamMembers()).find((m) => m.id === id)?.photo ?? null : null;
+    const current = existing?.photo ?? null;
     const photo = uploaded ?? (bool(fd, "removePhoto") ? null : current);
     const data = { ...d, photo };
     const saved = id ? await content.updateTeamMember(id, data) : await content.createTeamMember(data);

@@ -109,6 +109,16 @@ const urlOrEmpty = z
   .pipe(z.union([z.literal(""), z.string().url().max(500)]))
   .transform((v) => v || null);
 
+/** A profile link that may be pasted without the scheme ("linkedin.com/in/…" → "https://linkedin.com/in/…"). */
+const profileUrlOrEmpty = z
+  .string()
+  .transform((v) => {
+    const c = clean(v);
+    return c && !/^[a-z][a-z0-9+.-]*:\/\//i.test(c) ? `https://${c}` : c;
+  })
+  .pipe(z.union([z.literal(""), z.string().url().max(500).regex(/^https?:\/\//i, "Use a web link (https://…)")]))
+  .transform((v) => v || null);
+
 const pathOrUrlOrEmpty = z
   .string()
   .transform((v) => clean(v))
@@ -130,8 +140,8 @@ export const teamMemberSchema = z.object({
   tier: z.enum(["LEADER", "LEAD", "CO_LEAD", "MEMBER"]),
   title: text(1, 120),
   photo: pathOrUrlOrEmpty,
-  linkedin: urlOrEmpty,
-  github: urlOrEmpty,
+  linkedin: profileUrlOrEmpty,
+  github: profileUrlOrEmpty,
   email: z
     .string()
     .transform((v) => clean(v))
