@@ -44,9 +44,21 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
+const API_ORIGIN = (() => {
+  try {
+    return process.env.NEXT_PUBLIC_API_BASE ? new URL(process.env.NEXT_PUBLIC_API_BASE).origin : null;
+  } catch {
+    return null;
+  }
+})();
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en-IN" suppressHydrationWarning className={`${display.variable} ${sans.variable} ${mono.variable}`}>
+      <head>
+        {/* The static site fetches live seats from the Render backend: open that connection early. */}
+        {API_ORIGIN && <link rel="preconnect" href={API_ORIGIN} crossOrigin="anonymous" />}
+      </head>
       <body>
         <Providers>{children}</Providers>
       </body>

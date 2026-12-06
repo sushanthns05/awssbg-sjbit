@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { ZodError } from "zod";
 import { AppError } from "@/lib/errors";
@@ -50,8 +51,17 @@ export function assertSameOrigin(req: NextRequest) {
   if (!req.headers.get("content-type")?.includes("application/json")) throw new AppError("VALIDATION", "Expected JSON");
 }
 
+/**
+ * Rate-limit keys use a salted hash of the IP, never the address itself, so the short-lived counters
+ * in the database hold nothing that identifies a visitor.
+ */
+function ipKey(req: NextRequest) {
+  const salt = process.env.NEXTAUTH_SECRET ?? "awssbg-rate-limit";
+  return createHash("sha256").update(`${salt}:${clientIp(req)}`).digest("base64url").slice(0, 22);
+}
+
 export async function assertRateLimit(req: NextRequest, bucket: string, limit: number, windowSeconds: number) {
-  if (!(await rateLimit(`${bucket}:${clientIp(req)}`, limit, windowSeconds))) {
+  if (!(await rateLimit(`${bucket}:${ipKey(req)}`, limit, windowSeconds))) {
     throw new AppError("RATE_LIMITED", "Too many requests. Please wait a minute and try again.");
   }
 }

@@ -10,7 +10,7 @@ import { eventTags, venueLine } from "@/lib/domain/event";
 import { RegisterButton, SeatsLeftText } from "@/components/events/live-bits";
 import { formatDate, formatShortDate, formatTime } from "@/lib/format";
 
-export const metadata: Metadata = { title: "Events", description: "Upcoming and past events from AWS SBG SJBIT." };
+export const metadata: Metadata = { alternates: { canonical: "/events/" }, title: "Events", description: "Upcoming and past events from AWS SBG SJBIT." };
 export const revalidate = 30;
 
 export default async function EventsPage() {

@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { about } from "@/content/about";
 import { site } from "@/content/site";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = { alternates: { canonical: "/about/" },
   title: "About",
   description: `What the AWS Student Builder Group at ${site.college}, ${site.city} is, what we do and what members get.`,
 };

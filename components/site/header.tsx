@@ -38,8 +38,10 @@ export function Header() {
           (scrolled || open) && "max-w-[calc(1240px-2rem)] border border-line/70 bg-bg/75 py-2 shadow-lg shadow-black/10 backdrop-blur-xl",
         )}
       >
-        <Link href="/" aria-label="AWS SBG SJBIT home" className="rounded-xl">
+        {/* Named by its visible text ("AWS SBG SJBIT · Bengaluru") plus "home", so voice control matches what people see. */}
+        <Link href="/" className="rounded-xl">
           <Logo />
+          <span className="sr-only">, home</span>
         </Link>
 
         <nav aria-label="Main" className="hidden lg:block">

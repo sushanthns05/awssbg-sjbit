@@ -6,7 +6,7 @@ import { SocialLinks } from "@/components/site/footer";
 import { site } from "@/content/site";
 import { ContactForm } from "./contact-form";
 
-export const metadata: Metadata = { title: "Contact", description: "Get in touch with AWS SBG SJBIT." };
+export const metadata: Metadata = { alternates: { canonical: "/contact/" }, title: "Contact", description: "Get in touch with AWS SBG SJBIT." };
 
 export default function ContactPage() {
   const email = site.contactEmail.startsWith("TODO") ? null : site.contactEmail;

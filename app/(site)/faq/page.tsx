@@ -6,7 +6,7 @@ import { faqsFor, getPublicSnapshot } from "@/lib/public-data";
 
 export const revalidate = 60;
 
-export const metadata: Metadata = {
+export const metadata: Metadata = { alternates: { canonical: "/faq/" },
   title: "FAQ",
   description: "Answers about our events, registration and volunteering at AWS Student Builder Group SJBIT.",
 };

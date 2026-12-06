@@ -3,7 +3,7 @@ import { PageHero, Section } from "@/components/ui/section";
 import { getPublicSnapshot } from "@/lib/public-data";
 import { ProjectGrid } from "./project-grid";
 
-export const metadata: Metadata = { title: "Projects", description: "Open-source projects built by members of AWS SBG SJBIT." };
+export const metadata: Metadata = { alternates: { canonical: "/projects/" }, title: "Projects", description: "Open-source projects built by members of AWS SBG SJBIT." };
 export const revalidate = 60;
 
 export default async function ProjectsPage() {

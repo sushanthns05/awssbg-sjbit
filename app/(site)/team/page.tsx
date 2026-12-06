@@ -4,7 +4,7 @@ import { TeamSections } from "@/components/site/team-sections";
 import { VolunteerCta } from "@/components/site/volunteer-cta";
 import { getPublicSnapshot } from "@/lib/public-data";
 
-export const metadata: Metadata = { title: "Team", description: "Meet the students who run AWS SBG SJBIT." };
+export const metadata: Metadata = { alternates: { canonical: "/team/" }, title: "Team", description: "Meet the students who run AWS SBG SJBIT." };
 export const revalidate = 60;
 
 export default async function TeamPage() {

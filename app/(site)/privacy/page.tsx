@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PageHero, Section } from "@/components/ui/section";
 import { site } from "@/content/site";
 
-export const metadata: Metadata = { title: "Privacy Policy", description: "How AWS SBG SJBIT collects and uses your data." };
+export const metadata: Metadata = { alternates: { canonical: "/privacy/" }, title: "Privacy Policy", description: "How AWS SBG SJBIT collects and uses your data." };
 
 export default function PrivacyPage() {
   return (
@@ -52,6 +52,14 @@ export default function PrivacyPage() {
           <div>
             <h2>Cookies</h2>
             <p>The public site uses no tracking cookies. A single sign-in cookie is used for the admin dashboard, and your theme choice is stored in your browser.</p>
+          </div>
+          <div>
+            <h2>Visit counts</h2>
+            <p>
+              When you open the site from one of our own tagged links (for example the poster QR code, which adds <code>?utm_source=qr</code> to the
+              address), we add one to a running count for that source, at most once per browser session. Only the source name and the total are
+              stored: no IP address, device details or anything that identifies you. There are no third-party analytics or advertising scripts.
+            </p>
           </div>
           <p className="text-xs">Last updated: December 2026.</p>
         </div>

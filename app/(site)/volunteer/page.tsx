@@ -6,7 +6,7 @@ import { VolunteerForm } from "./volunteer-form";
 
 export const revalidate = 60;
 
-export const metadata: Metadata = {
+export const metadata: Metadata = { alternates: { canonical: "/volunteer/" },
   title: "Volunteer",
   description: "Apply to volunteer with AWS Student Builder Group SJBIT: Technical, Corporate or Creatives.",
 };
