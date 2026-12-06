@@ -67,7 +67,6 @@ export default async function EventPage({ params }: Props) {
     eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
     eventStatus: "https://schema.org/EventScheduled",
     url: siteUrl(`/events/${event.slug}/`),
-    image: [siteUrl(`/events/${event.slug}/opengraph-image`)],
     location: {
       "@type": "Place",
       name: venueDetail ? `${venueDetail}, ${event.venue}` : event.venue,
