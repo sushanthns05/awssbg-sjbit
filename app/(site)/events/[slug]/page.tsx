@@ -17,7 +17,7 @@ import { VolunteerCta } from "@/components/site/volunteer-cta";
 import { SpeakersGrid } from "@/components/events/speakers-grid";
 import { AgendaTimeline } from "@/components/events/agenda-timeline";
 import { eventTags } from "@/lib/domain/event";
-import { ClosedNotice, RegisterButton } from "@/components/events/live-bits";
+import { RegisterButton } from "@/components/events/live-bits";
 import { formatDate, formatTime } from "@/lib/format";
 import { site } from "@/content/site";
 
@@ -86,7 +86,6 @@ export default async function EventPage({ params }: Props) {
             <Reveal delay={0.1} className="glass h-fit space-y-6 p-6 sm:p-8 lg:sticky lg:top-28">
               <LiveSeats slug={event.slug} />
               <RegisterButton slug={event.slug} size="lg" className="w-full" labels={{ register: "Register — Step 1", waitlist: "Join the waitlist" }} />
-              <ClosedNotice slug={event.slug} className="rounded-xl border border-line bg-fg/5 p-4 text-center text-sm font-medium" />
               <div className="grid grid-cols-2 gap-2">
                 <AddToCalendar {...calendarFor(event)} size="sm" />
                 <Button asChild variant="secondary" size="sm"><Link href={`/events/${event.slug}/status`}><Search className="h-4 w-4" /> My status</Link></Button>

@@ -4,12 +4,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Menu, X, ArrowUpRight } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import { nav } from "@/content/site";
 import { launchEvent } from "@/content/launch-event";
 import { Logo } from "./logo";
 import { ThemeToggle } from "./theme-toggle";
-import { Button } from "@/components/ui/button";
+import { EventCta } from "@/components/events/live-bits";
 import { cn } from "@/lib/utils";
 
 export function Header() {
@@ -66,11 +66,7 @@ export function Header() {
 
         <div className="flex items-center gap-2">
           <ThemeToggle />
-          <Button asChild size="sm" className="hidden sm:inline-flex">
-            <Link href={`/events/${launchEvent.slug}/register`}>
-              Register <ArrowUpRight className="h-4 w-4" />
-            </Link>
-          </Button>
+          <EventCta slug={launchEvent.slug} size="sm" className="hidden sm:inline-flex" />
           <button
             type="button"
             className="grid h-10 w-10 place-items-center rounded-full border border-line lg:hidden"
@@ -107,9 +103,7 @@ export function Header() {
                 </li>
               ))}
               <li className="pt-2">
-                <Button asChild className="w-full">
-                  <Link href={`/events/${launchEvent.slug}/register`}>Register for the Launch Event</Link>
-                </Button>
+                <EventCta slug={launchEvent.slug} long short className="w-full" />
               </li>
             </ul>
           </motion.nav>
