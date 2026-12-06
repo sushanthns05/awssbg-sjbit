@@ -1,15 +1,18 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { timingSafeEqual } from "node:crypto";
 import { runScheduledJobs } from "@/lib/services/registrations";
+import { drainOutbox } from "@/lib/email/outbox";
+import { bearer, secretMatches } from "@/lib/cron-auth";
 
 export const dynamic = "force-dynamic";
 
-/** Sends Meetup reminders and releases expired approvals. Call hourly with `Authorization: Bearer $CRON_SECRET`. */
+/**
+ * Sends Meetup reminders, releases expired approvals and retries queued emails.
+ * Call hourly with `Authorization: Bearer $CRON_SECRET`.
+ */
 export async function GET(req: NextRequest) {
-  const secret = process.env.CRON_SECRET;
-  const given = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
-  if (!secret || given.length !== secret.length || !timingSafeEqual(Buffer.from(given), Buffer.from(secret))) {
+  if (!secretMatches(bearer(req.headers.get("authorization")), process.env.CRON_SECRET)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  return NextResponse.json(await runScheduledJobs());
+  const jobs = await runScheduledJobs();
+  return NextResponse.json({ ...jobs, emails: await drainOutbox() });
 }

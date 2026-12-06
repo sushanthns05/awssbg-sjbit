@@ -7,7 +7,9 @@ import { registrationState, seatsLeftFor, type SeatCategory } from "@/lib/domain
 import { statusMeta, type Status } from "@/lib/domain/status";
 import { SJBIT_NAME, type RegistrationData } from "@/lib/validation";
 import { renderEmail, type EmailKind } from "@/lib/email/templates";
-import { sendMail } from "@/lib/email/send";
+import { queueEmail } from "@/lib/email/outbox";
+import { buildIcs } from "@/lib/ics";
+import { siteUrl } from "@/lib/utils";
 import { audit } from "@/lib/repo/audit";
 import { getEventById, getEventBySlug } from "@/lib/repo/events";
 import {
@@ -32,20 +34,35 @@ const EMAIL_FOR_STATUS: Partial<Record<Status, EmailKind>> = {
   REJECTED: "rejected",
 };
 
-async function notify(kind: EmailKind | undefined, reg: RegistrationWithEvent) {
+/**
+ * Queues the email for a registration. `dedupeKey` defaults to the kind plus the registration's
+ * last write time, so a retried request never sends the same email twice, while a later, real
+ * change (say rejected → reviewed again → approved) still gets its own email.
+ */
+async function notify(kind: EmailKind | undefined, reg: RegistrationWithEvent, dedupeKey?: string) {
   if (!kind) return;
   const mail = renderEmail(kind, reg);
-  if (kind === "confirmed" && reg.ticketToken) {
+  if (kind === "confirmed") {
+    mail.attachments = [];
     // Attach the QR ticket itself, so it shows in Gmail even if the linked image can't load
     // (for example while the server is waking up) and works offline at the venue.
-    try {
-      const png = await QRCode.toBuffer(reg.ticketToken, { width: 440, margin: 2, errorCorrectionLevel: "M" });
-      mail.attachments = [{ filename: `AWS-SBG-ticket-${reg.applicationCode}.png`, content: png }];
-    } catch (e) {
-      console.error("[email] could not render the QR attachment", e);
+    if (reg.ticketToken) {
+      try {
+        const png = await QRCode.toBuffer(reg.ticketToken, { width: 440, margin: 2, errorCorrectionLevel: "M" });
+        mail.attachments.push({ filename: `AWS-SBG-ticket-${reg.applicationCode}.png`, content: png });
+      } catch (e) {
+        console.error("[email] could not render the QR attachment", e);
+      }
     }
+    const ics = buildIcs(reg.event, siteUrl(`/events/${reg.event.slug}`));
+    mail.attachments.push({ filename: `${reg.event.slug}.ics`, content: Buffer.from(ics, "utf8") });
   }
-  await sendMail(mail);
+  await queueEmail({
+    kind,
+    registrationId: reg.id,
+    dedupeKey: dedupeKey ?? `${kind}:${reg.id}:${reg.updatedAt.getTime()}`,
+    mail,
+  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -236,7 +253,7 @@ export async function resendStatusEmail(id: string, actor: string) {
   if (!reg) throw new AppError("NOT_FOUND", "Registration not found");
   const kind = EMAIL_FOR_STATUS[reg.status as Status] ?? (reg.status === "CHECKED_IN" ? "confirmed" : undefined);
   if (!kind) throw new AppError("VALIDATION", `No email template for status ${reg.status}`);
-  await notify(kind, reg);
+  await notify(kind, reg, `${kind}:${id}:resend:${Date.now()}`);
   await audit(actor, "registration.email_resent", "Registration", id, { kind });
 }
 
@@ -368,7 +385,7 @@ export async function runScheduledJobs(now = new Date()) {
         }
       } else if (!r.reminderSentAt && ageH >= ev.reminderHours) {
         await updateRegistrationFields(r.id, { reminderSentAt: now });
-        await notify("reminder", r);
+        await notify("reminder", r, `reminder:${r.id}`);
         reminded++;
       }
     }

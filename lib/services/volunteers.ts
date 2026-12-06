@@ -2,7 +2,7 @@ import type { VolunteerApplication } from "@prisma/client";
 import { store } from "@/lib/data";
 import { AppError } from "@/lib/errors";
 import { audit } from "@/lib/repo/audit";
-import { sendMail } from "@/lib/email/send";
+import { queueEmail } from "@/lib/email/outbox";
 import { volunteerReceivedEmail } from "@/lib/email/volunteer";
 import { toCsv } from "@/lib/csv";
 import { AVAILABILITY_LABELS, VOLUNTEER_STATUSES, VOLUNTEER_TEAM_LABELS, YEAR_LABELS, type VolunteerFormData, type VolunteerStatus } from "@/lib/validation";
@@ -41,7 +41,7 @@ export async function submitVolunteer(d: VolunteerFormData) {
     notes: null,
   });
   try {
-    await sendMail(volunteerReceivedEmail(v));
+    await queueEmail({ kind: "volunteer", dedupeKey: `volunteer:${v.id}`, mail: volunteerReceivedEmail(v) });
   } catch (e) {
     console.error("Volunteer confirmation email failed", e);
   }

@@ -1,4 +1,4 @@
-# Hourly: sends "RSVP on Meetup" reminders and releases approvals whose Meetup deadline passed.
+# Hourly: sends "RSVP on Meetup" reminders, releases approvals whose Meetup deadline passed and retries queued emails.
 # Repo → Settings → Secrets and variables → Actions: add SITE_URL (e.g. https://awssbg-sjbit.onrender.com)
 # and CRON_SECRET (same value as on Render).
 name: Scheduled jobs
