@@ -18,6 +18,7 @@ import { SpeakersGrid } from "@/components/events/speakers-grid";
 import { AgendaTimeline } from "@/components/events/agenda-timeline";
 import { eventTags } from "@/lib/domain/event";
 import { RegisterButton } from "@/components/events/live-bits";
+import { StickyRegisterBar } from "@/components/events/sticky-cta";
 import { formatDate, formatTime } from "@/lib/format";
 import { site } from "@/content/site";
 
@@ -86,6 +87,8 @@ export default async function EventPage({ params }: Props) {
             <Reveal delay={0.1} className="glass h-fit space-y-6 p-6 sm:p-8 lg:sticky lg:top-28">
               <LiveSeats slug={event.slug} />
               <RegisterButton slug={event.slug} size="lg" className="w-full" labels={{ register: "Register — Step 1", waitlist: "Join the waitlist" }} />
+              {/* The sticky phone bar appears once this point scrolls off the top. */}
+              <span id="event-register-card" className="block h-0" aria-hidden />
               <div className="grid grid-cols-2 gap-2">
                 <AddToCalendar {...calendarFor(event)} size="sm" />
                 <Button asChild variant="secondary" size="sm"><Link href={`/events/${event.slug}/status`}><Search className="h-4 w-4" /> My status</Link></Button>
@@ -151,7 +154,7 @@ export default async function EventPage({ params }: Props) {
             <div>
               <p className="label-mono !text-accent">FAQ</p>
               <h2 className="mt-3 text-3xl font-semibold sm:text-4xl">Before you come</h2>
-              <Link href="/faq" className="mt-4 inline-block text-sm text-accent underline underline-offset-4">
+              <Link href="/faq" className="mt-2 inline-flex min-h-11 items-center text-sm text-accent underline underline-offset-4">
                 All questions
               </Link>
             </div>
@@ -165,6 +168,7 @@ export default async function EventPage({ params }: Props) {
           <VolunteerCta title={`Help run ${event.title}`} />
         </section>
       )}
+      {event.hasRegistration && <StickyRegisterBar slug={event.slug} watchId="event-register-card" />}
     </>
   );
 }
