@@ -9,10 +9,12 @@ import {
   checkIn,
   eraseRegistration,
   markMeetupVerified,
+  promoteNextFromWaitlist,
   runScheduledJobs,
   setRegistrationOpen,
   submitApplication,
   updateEventSettings,
+  waitlistPosition,
   type EventSettings,
 } from "@/lib/services/registrations";
 import { applyTransition } from "@/lib/repo/registrations";
@@ -370,5 +372,36 @@ describe("deleting a registration", () => {
     expect(await seats()).toBe(0);
     const log = (await store().listAuditFor("Registration", r.id, 10)).find((a) => a.action === "registration.deleted");
     expect(log?.details).not.toContain("Delete Me On Meetup");
+  });
+});
+
+describe("waitlist", () => {
+  const mailed = (subject: string) => vi.mocked(console.info).mock.calls.some(([m]) => String(m).includes(subject));
+
+  it("numbers the queue in application order and offers the next seat to the longest waiting", async () => {
+    await resetEvent({ capacity: 1 });
+    const seated = await submitApplication(SLUG, input());
+    await changeStatus(seated.id, "APPROVED", ADMIN);
+    const first = await submitApplication(SLUG, input());
+    const second = await submitApplication(SLUG, input());
+    expect(await waitlistPosition(first)).toEqual({ position: 1, size: 2 });
+    expect(await waitlistPosition(second)).toEqual({ position: 2, size: 2 });
+    expect(await waitlistPosition(seated)).toBeNull();
+
+    // No seat yet: nobody is promoted.
+    expect(await promoteNextFromWaitlist(seated.eventId, ADMIN)).toEqual({ promoted: null, full: true });
+
+    await changeStatus(seated.id, "CANCELLED", ADMIN);
+    vi.mocked(console.info).mockClear();
+    expect(await promoteNextFromWaitlist(seated.eventId, ADMIN)).toMatchObject({ promoted: first.fullName });
+    expect((await reg(first.id))?.status).toBe("APPROVED");
+    expect(mailed("A seat opened up for you")).toBe(true);
+    expect(await waitlistPosition(await reg(second.id) as typeof second)).toEqual({ position: 1, size: 1 });
+  });
+
+  it("says so when the waitlist is empty", async () => {
+    await resetEvent({ capacity: 2 });
+    const a = await submitApplication(SLUG, input());
+    expect(await promoteNextFromWaitlist(a.eventId, ADMIN)).toEqual({ promoted: null, full: false });
   });
 });

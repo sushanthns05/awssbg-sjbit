@@ -10,7 +10,7 @@ import { useToast } from "@/components/admin/toast";
 import { MeetupCleanup } from "@/components/admin/meetup-cleanup";
 import { statusMeta, type Status } from "@/lib/domain/status";
 import { formatDateTime } from "@/lib/format";
-import { bulkApproveFirstNAction, bulkMeetupVerifiedAction, bulkStatusAction, deleteRegistrationsAction, meetupVerifiedAction, setStatusAction, type DeletedPerson } from "../../actions";
+import { bulkApproveFirstNAction, promoteNextAction, bulkMeetupVerifiedAction, bulkStatusAction, deleteRegistrationsAction, meetupVerifiedAction, setStatusAction, type DeletedPerson } from "../../actions";
 
 type Row = {
   id: string;
@@ -82,6 +82,16 @@ export function RegistrationsTable({ rows, eventId, canEdit, seatsLeft, meetupUr
             <span className="text-muted">pending</span>
           </label>
           <Button size="sm" variant="secondary" disabled={pending || firstN < 1} onClick={() => act(() => bulkApproveFirstNAction(eventId, firstN, false))}>Go</Button>
+          <span className="mx-2 hidden h-6 w-px bg-line sm:block" />
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={pending || seatsLeft < 1}
+            title={seatsLeft < 1 ? "No seats left" : "Approve the person who has waited longest; they are emailed"}
+            onClick={() => act(() => promoteNextAction(eventId))}
+          >
+            Promote next from waitlist
+          </Button>
           {pending && <Loader2 className="h-4 w-4 animate-spin text-muted" />}
           <span className="ml-auto text-xs text-muted">{seatsLeft} seats left · approvals stop automatically when full</span>
         </div>

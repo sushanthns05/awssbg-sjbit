@@ -96,6 +96,18 @@ function StatusDetails({ v }: { v: StatusView }) {
 
       <p className="text-muted">{meta.help}{v.statusReason ? ` Reason: ${v.statusReason}.` : ""}</p>
 
+      {status === "WAITLISTED" && v.waitlist && (
+        <div className="glass flex items-center gap-5 p-6">
+          <p className="font-display text-5xl font-semibold tabular-nums text-amber-600 dark:text-amber-300">#{v.waitlist.position}</p>
+          <div>
+            <p className="font-semibold">Your place on the waitlist</p>
+            <p className="mt-1 text-sm text-muted">
+              {v.waitlist.position === 1 ? "You're next" : `${v.waitlist.position - 1} ${v.waitlist.position === 2 ? "person is" : "people are"} ahead of you`} ({v.waitlist.size} waiting). Seats are offered in the order people applied; we&apos;ll email you if one opens up.
+            </p>
+          </div>
+        </div>
+      )}
+
       {status === "APPROVED" && (
         <div className="rounded-2xl border-2 border-brand bg-brand/10 p-6 sm:p-8">
           <p className="flex items-start gap-3 text-xl font-semibold">

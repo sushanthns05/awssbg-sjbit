@@ -5,6 +5,7 @@ import { registrationState, venueLine } from "@/lib/domain/event";
 import { assertRateLimit, errorResponse, preflight, withCors } from "@/lib/http";
 import { site } from "@/content/site";
 import type { StatusView } from "@/lib/domain/status-view";
+import { waitlistPosition } from "@/lib/services/registrations";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +30,7 @@ export async function GET(req: NextRequest) {
       meetupIdentifier: reg.meetupIdentifier,
       statusReason: reg.status === "CANCELLED" ? reg.statusReason : null,
       meetupDeadline: e.meetupConfirmHours && reg.approvedAt ? new Date(reg.approvedAt.getTime() + e.meetupConfirmHours * 3_600_000).toISOString() : null,
+      waitlist: await waitlistPosition(reg),
       qr: hasTicket ? await QRCode.toDataURL(reg.ticketToken!, { width: 520, margin: 2, errorCorrectionLevel: "M" }) : null,
       event: {
         slug: e.slug,

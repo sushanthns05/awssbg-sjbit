@@ -11,6 +11,8 @@ export type StatusView = {
   meetupIdentifier: string;
   statusReason: string | null;
   meetupDeadline: string | null;
+  /** Place in the waitlist queue (1 = next to be offered a seat), while waitlisted. */
+  waitlist: { position: number; size: number } | null;
   qr: string | null;
   event: { slug: string; title: string; startsAt: string; endsAt: string; venue: string; meetupUrl: string; registrationOpen: boolean };
 };

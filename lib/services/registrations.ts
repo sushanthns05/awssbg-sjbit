@@ -16,6 +16,7 @@ import {
   deleteRegistration,
   findByTicketToken,
   findRegistration,
+  listAllForEvent,
   listByStatus,
   updateRegistrationFields,
   type RegistrationWithEvent,
@@ -115,8 +116,50 @@ export async function changeStatus(id: string, to: Status, actor: string, reason
     await notify("confirmed", confirmed.reg);
     return confirmed.reg;
   }
-  if (before !== to && !(to === "APPROVED" && before === "CONFIRMED")) await notify(EMAIL_FOR_STATUS[to], reg);
+  if (to === "APPROVED" && before === "WAITLISTED") await notify("promoted", reg);
+  else if (before !== to && !(to === "APPROVED" && before === "CONFIRMED")) await notify(EMAIL_FOR_STATUS[to], reg);
   return reg;
+}
+
+/* ------------------------------------------------------------------ */
+/* Waitlist                                                            */
+/* ------------------------------------------------------------------ */
+
+/** Waitlisted applications for an event, oldest first: the order seats are offered in. */
+export async function waitlistQueue(eventId: string) {
+  const rows = await listAllForEvent(eventId, ["WAITLISTED"]);
+  return rows.sort((a, b) => +a.createdAt - +b.createdAt || a.id.localeCompare(b.id));
+}
+
+/** "You are 3rd of 12 on the waitlist", or null when the application isn't waitlisted. */
+export async function waitlistPosition(reg: { id: string; eventId: string; status: string }) {
+  if (reg.status !== "WAITLISTED") return null;
+  const queue = await waitlistQueue(reg.eventId);
+  const i = queue.findIndex((r) => r.id === reg.id);
+  return i < 0 ? null : { position: i + 1, size: queue.length };
+}
+
+/**
+ * Offers a seat to the first person on the waitlist who can take one (per-category quotas can
+ * skip someone). They get the "a seat opened up" email and must still RSVP on Meetup.
+ */
+export async function promoteNextFromWaitlist(eventId: string, actor: string) {
+  for (const c of await waitlistQueue(eventId)) {
+    try {
+      const reg = await changeStatus(c.id, "APPROVED", actor, "Promoted from the waitlist");
+      await audit(actor, "registration.waitlist_promoted", "Registration", c.id);
+      return { promoted: reg.fullName, full: false };
+    } catch (e) {
+      if (e instanceof AppError && e.code === "FULL") {
+        const ev = await getEventById(eventId);
+        if (!ev || ev.seatsTaken >= ev.capacity) return { promoted: null, full: true };
+        continue;
+      }
+      if (e instanceof AppError && (e.code === "CONFLICT" || e.code === "INVALID_TRANSITION")) continue;
+      throw e;
+    }
+  }
+  return { promoted: null, full: false };
 }
 
 /**

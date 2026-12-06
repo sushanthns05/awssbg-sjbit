@@ -14,6 +14,7 @@ import * as agendaService from "@/lib/services/agenda";
 import * as speakerService from "@/lib/services/speakers";
 import {
   bulkApproveFirstN,
+  promoteNextFromWaitlist,
   bulkChange,
   changeStatus,
   clearMeetupVerification,
@@ -72,6 +73,13 @@ export async function bulkStatusAction(ids: string[], to: string) {
     const list = z.array(z.string().max(40)).max(500).parse(ids);
     return bulkChange(list, to as Status, admin.email);
   }, (r) => `${r.ok} updated${r.failed.length ? `, ${r.failed.length} skipped (${r.failed[0]!.reason})` : ""}`);
+}
+
+export async function promoteNextAction(eventId: string) {
+  return run(async () => {
+    const admin = await requireAdmin("SUPERADMIN");
+    return promoteNextFromWaitlist(z.string().max(64).parse(eventId), admin.email);
+  }, (r) => (r.promoted ? `Offered a seat to ${r.promoted} (emailed)` : r.full ? "No seats left to offer" : "Nobody on the waitlist can take a seat"));
 }
 
 export async function bulkApproveFirstNAction(eventId: string, n: number, includeWaitlist: boolean) {

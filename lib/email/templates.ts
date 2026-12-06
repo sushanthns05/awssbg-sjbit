@@ -4,7 +4,7 @@ import { absoluteApiUrl, siteUrl } from "@/lib/utils";
 import { site } from "@/content/site";
 import type { Mail } from "./send";
 
-export type EmailKind = "received" | "waitlisted" | "approved" | "confirmed" | "rejected" | "reminder" | "expired";
+export type EmailKind = "received" | "waitlisted" | "promoted" | "approved" | "confirmed" | "rejected" | "reminder" | "expired";
 
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -75,17 +75,25 @@ export function renderEmail(kind: EmailKind, r: R): Mail {
       body = p(`Hi ${name}, all seats are currently taken, so your application is on the waitlist. If a seat opens up we will email you.`) + details;
       text = `Hi ${r.fullName}, you are on the waitlist for ${e.title}. We will email you if a seat opens. Status: ${statusLink(r)}`;
       break;
+    case "promoted":
     case "approved": {
+      const promoted = kind === "promoted";
       const deadline = e.meetupConfirmHours ? ` within ${e.meetupConfirmHours} hours, or the seat is released to the waitlist` : "";
-      subject = `Action needed: RSVP on Meetup to confirm your seat — ${e.title}`;
-      title = "A seat is held for you — one more step";
+      subject = promoted
+        ? `A seat opened up for you — RSVP on Meetup to confirm: ${e.title}`
+        : `Action needed: RSVP on Meetup to confirm your seat — ${e.title}`;
+      title = promoted ? "You're off the waitlist — one more step" : "A seat is held for you — one more step";
       body =
-        p(`Hi ${name}, good news: your application was approved and a seat is held for you.`) +
+        p(
+          promoted
+            ? `Hi ${name}, good news: a seat opened up and you've been moved off the waitlist. The seat is held for you.`
+            : `Hi ${name}, good news: your application was approved and a seat is held for you.`,
+        ) +
         banner(`You are NOT confirmed until you RSVP on Meetup${esc(deadline)}.`) +
         p(`Step 2: RSVP to <strong>${esc(e.title)}</strong> on our Meetup page using <strong>${esc(r.meetupIdentifier)}</strong> (the name/email you gave us).`) +
         btn(meetupLink(r), "RSVP on Meetup now") +
         details;
-      text = `Hi ${r.fullName}, your application for ${e.title} was approved. YOU ARE NOT CONFIRMED UNTIL YOU RSVP ON MEETUP${deadline}: ${meetupLink(r)}. Status: ${statusLink(r)}`;
+      text = `Hi ${r.fullName}, ${promoted ? "a seat opened up and you're off the waitlist" : "your application was approved"} for ${e.title}. YOU ARE NOT CONFIRMED UNTIL YOU RSVP ON MEETUP${deadline}: ${meetupLink(r)}. Status: ${statusLink(r)}`;
       break;
     }
     case "confirmed": {
