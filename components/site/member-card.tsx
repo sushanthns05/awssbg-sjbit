@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { ArrowUpRight, Mail, UserPlus } from "lucide-react";
+import { Mail, UserPlus } from "lucide-react";
 import type { TeamMember } from "@prisma/client";
 import { GithubIcon, LinkedinIcon } from "./brand-icons";
 import { cn, initials } from "@/lib/utils";
@@ -26,10 +26,10 @@ export function MemberCard({ m, size = "md", label }: { m: TeamMember; size?: "l
   }
   const g = gradients[m.name.length % gradients.length];
   const links = [
-    m.linkedin && { href: m.linkedin, label: `${m.name} on LinkedIn`, text: "LinkedIn", Icon: LinkedinIcon },
+    m.linkedin && { href: m.linkedin, label: `${m.name} on LinkedIn`, brand: true, Icon: LinkedinIcon },
     m.github && { href: m.github, label: `${m.name} on GitHub`, Icon: GithubIcon },
     m.email && { href: `mailto:${m.email}`, label: `Email ${m.name}`, Icon: Mail },
-  ].filter(Boolean) as { href: string; label: string; text?: string; Icon: React.ComponentType<{ className?: string }> }[];
+  ].filter(Boolean) as { href: string; label: string; brand?: boolean; Icon: React.ComponentType<{ className?: string }> }[];
 
   return (
     <article className={cn("glass glow-hover group relative overflow-hidden", size === "lg" ? "p-7" : "p-5")}>
@@ -43,22 +43,19 @@ export function MemberCard({ m, size = "md", label }: { m: TeamMember; size?: "l
         )}
         {links.length > 0 && (
           <div className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-2 bg-gradient-to-t from-black/60 to-transparent px-3 pb-3 pt-8 opacity-100 transition duration-300 ease-out sm:translate-y-full sm:opacity-0 sm:group-focus-within:translate-y-0 sm:group-focus-within:opacity-100 sm:group-hover:translate-y-0 sm:group-hover:opacity-100">
-            {links.map(({ href, label: l, text, Icon }) =>
-              text ? (
-                // LinkedIn: a quiet frosted pill with the LinkedIn badge; turns white on hover.
+            {links.map(({ href, label: l, brand, Icon }) =>
+              brand ? (
+                // LinkedIn: just the badge, in LinkedIn blue.
                 <a
                   key={href}
                   href={href}
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label={l}
-                  className="group/li inline-flex h-9 items-center gap-2 rounded-full bg-black/45 pl-1.5 pr-3 text-xs font-medium tracking-wide text-white ring-1 ring-white/25 backdrop-blur-md transition duration-300 hover:-translate-y-0.5 hover:bg-white hover:text-ink"
+                  title="LinkedIn"
+                  className="grid h-9 w-9 place-items-center rounded-xl bg-[#0A66C2] text-white shadow-md shadow-black/30 ring-1 ring-white/30 transition duration-300 hover:-translate-y-0.5 hover:scale-105 hover:bg-[#0B74DB] hover:ring-white/60"
                 >
-                  <span className="grid h-6 w-6 place-items-center rounded-md bg-[#0A66C2] text-white">
-                    <Icon className="h-3.5 w-3.5" />
-                  </span>
-                  {text}
-                  <ArrowUpRight className="h-3.5 w-3.5 opacity-60 transition duration-300 group-hover/li:translate-x-0.5 group-hover/li:-translate-y-0.5 group-hover/li:opacity-100" />
+                  <Icon className="h-[18px] w-[18px]" />
                 </a>
               ) : (
                 <a
