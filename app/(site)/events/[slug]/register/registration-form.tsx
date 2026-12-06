@@ -34,6 +34,7 @@ const scrollToForm = () => document.getElementById("registration-form")?.scrollI
 export function RegistrationForm({ slug, meetupUrl, waitlist }: { slug: string; meetupUrl: string; waitlist: boolean }) {
   const [result, setResult] = useState<Result | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
+  const [duplicate, setDuplicate] = useState(false);
   const [copied, setCopied] = useState(false);
   const [slow, setSlow] = useState(false);
   const [step, setStep] = useState<1 | 2>(1);
@@ -78,12 +79,19 @@ export function RegistrationForm({ slug, meetupUrl, waitlist }: { slug: string; 
   const onSubmit = handleSubmit(
     async (values) => {
       setServerError(null);
+      setDuplicate(false);
       const res = await postJson(apiUrl(`/api/events/${slug}/register`), values, setSlow);
       const body = res.body as { fields?: Record<string, string[]>; error?: string };
       if (res.ok) {
         setSentTo({ email: values.email, meetup: values.meetupIdentifier });
         setResult(res.body as unknown as Result);
         setTimeout(scrollToForm, 50);
+        return;
+      }
+      if (res.status === 409) {
+        // Already applied with this email or USN: point them to their status instead of a dead end.
+        setDuplicate(true);
+        setServerError(body.error ?? "You've already applied for this event.");
         return;
       }
       const fields = Object.keys(body.fields ?? {}) as (keyof RegistrationInput)[];
@@ -341,6 +349,15 @@ export function RegistrationForm({ slug, meetupUrl, waitlist }: { slug: string; 
       {serverError && (
         <p role="alert" className="rounded-xl border border-red-500/40 bg-red-500/10 p-4 text-sm font-medium text-red-700 dark:text-red-300">
           {serverError}
+          {duplicate && (
+            <>
+              {" "}
+              <Link href={`/events/${slug}/status`} className="underline underline-offset-2">
+                Check your status
+              </Link>{" "}
+              with your email and the tracking code we emailed you.
+            </>
+          )}
         </p>
       )}
 

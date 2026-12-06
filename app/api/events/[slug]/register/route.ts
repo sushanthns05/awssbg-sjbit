@@ -7,7 +7,9 @@ import { newApplicationCode } from "@/lib/domain/ids";
 export async function POST(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
   try {
     assertSameOrigin(req);
-    await assertRateLimit(req, "register", 5, 600);
+    // Per IP. Generous on purpose: a classroom on campus Wi-Fi shares one IP. Duplicates are already
+    // refused per email and USN, and the honeypot catches simple bots.
+    await assertRateLimit(req, "register", 40, 600);
     const data = registrationSchema.parse(await req.json());
     const { slug } = await params;
     // Honeypot filled: respond like a success so bots learn nothing, but store nothing.

@@ -49,10 +49,10 @@ export function seatDelta(from: Status, to: Status): -1 | 0 | 1 {
 export type Tone = "neutral" | "info" | "warn" | "success" | "danger";
 
 export const statusMeta: Record<Status, { label: string; tone: Tone; help: string }> = {
-  PENDING_REVIEW: { label: "Pending review", tone: "info", help: "We have your application. The team is reviewing it." },
+  PENDING_REVIEW: { label: "Applied — under review", tone: "info", help: "We have your application. The team is reviewing it." },
   WAITLISTED: { label: "Waitlisted", tone: "warn", help: "All seats are taken right now. You will hear from us if one opens up." },
   APPROVED: {
-    label: "Approved — RSVP on Meetup",
+    label: "Approved — awaiting Meetup RSVP",
     tone: "warn",
     help: "A seat is held for you. You are NOT confirmed until you RSVP on Meetup.",
   },
