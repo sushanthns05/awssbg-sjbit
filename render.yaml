@@ -47,9 +47,13 @@ services:
         sync: false
       - key: BREVO_API_KEY
         sync: false
-      - key: RESEND_API_KEY
-        sync: false
       - key: EMAIL_FROM
         sync: false
+      # Optional. Where replies go, if not to EMAIL_FROM.
+      - key: EMAIL_REPLY_TO
+        sync: false
+      # Secret in the Brevo webhook URL (?token=...): bounces and spam complaints are never emailed again.
+      - key: BREVO_WEBHOOK_SECRET
+        generateValue: true
       - key: CRON_SECRET
         generateValue: true

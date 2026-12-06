@@ -44,7 +44,8 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
-  for (const k of [...Object.keys(ENV), "EMAIL_DAILY_CAP", "EMAIL_OUTBOX", "BREVO_WEBHOOK_SECRET"]) delete process.env[k];
+  // Back to "no provider", so other test files can never reach Brevo even if .env has a real key.
+  for (const k of [...Object.keys(ENV), "EMAIL_DAILY_CAP", "EMAIL_OUTBOX", "BREVO_WEBHOOK_SECRET"]) process.env[k] = "";
   vi.restoreAllMocks();
 });
 
@@ -55,6 +56,8 @@ describe("settings", () => {
     expect(brevoConfig({ ...ENV, EMAIL_FROM: "not an address" }).problem).toMatch(/EMAIL_FROM/);
     expect(brevoConfig({ ...ENV, EMAIL_REPLY_TO: "nope" }).problem).toMatch(/EMAIL_REPLY_TO/);
     expect(brevoConfig({ BREVO_API_KEY: "" })).toEqual({ config: null });
+    // Without a key the sender isn't used, so a malformed one is no problem.
+    expect(brevoConfig({ BREVO_API_KEY: "", EMAIL_FROM: "not an address" })).toEqual({ config: null });
   });
 });
 

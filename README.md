@@ -10,7 +10,7 @@ Website and event-registration system for the AWS Student Builder Group at SJB I
 
 ## Stack
 
-Next.js 15 (App Router) · TypeScript · Tailwind CSS · Framer Motion · Radix UI · lucide-react · Cloud Firestore in production / Prisma + SQLite locally (one `DataStore` interface, two implementations) · Zod + React Hook Form · NextAuth (credentials) · Resend (optional) · Vitest
+Next.js 15 (App Router) · TypeScript · Tailwind CSS · Framer Motion · Radix UI · lucide-react · Cloud Firestore in production / Prisma + SQLite locally (one `DataStore` interface, two implementations) · Zod + React Hook Form · NextAuth (credentials) · Brevo (transactional email) · Vitest
 
 ## Quick start (local, zero setup)
 
@@ -24,7 +24,7 @@ npm run db:seed               # Launch Event, team roster, projects, first admin
 npm run dev                   # http://localhost:3000
 ```
 
-Without `BREVO_API_KEY` or `RESEND_API_KEY`, emails are printed to the terminal instead of being sent, so the whole flow works offline.
+Without `BREVO_API_KEY`, emails are printed to the terminal instead of being sent, so the whole flow works offline.
 
 ### Environment variables
 
@@ -40,7 +40,7 @@ Without `BREVO_API_KEY` or `RESEND_API_KEY`, emails are printed to the terminal 
 | `NEXTAUTH_SECRET`, `NEXTAUTH_URL` | Admin session signing and base URL |
 | `ADMIN_EMAILS` | Comma-separated **superadmin** emails. Every other active admin account is a **volunteer** |
 | `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` | First admin account, created by the seed if missing |
-| `BREVO_API_KEY`, `EMAIL_FROM`, `EMAIL_REPLY_TO` | Transactional email over Brevo's HTTPS API (free, 300/day; can send from a verified Gmail address). The confirmation email carries the QR ticket and an `.ics` file as attachments. `RESEND_API_KEY` still works as an alternative |
+| `BREVO_API_KEY`, `EMAIL_FROM`, `EMAIL_REPLY_TO` | Transactional email over Brevo's HTTPS API (free, 300/day; can send from a verified Gmail address). The confirmation email carries the QR ticket and an `.ics` file as attachments |
 | `BREVO_WEBHOOK_SECRET` | Secret in the Brevo webhook URL; hard bounces and spam complaints are then never emailed again |
 | `EMAIL_DAILY_CAP` | Emails per UTC day before the rest wait for tomorrow (default 280) |
 | `EMAIL_OUTBOX` | `off` sends directly with no queue or retries (rollback switch) |

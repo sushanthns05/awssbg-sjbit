@@ -38,6 +38,8 @@ export type BrevoConfig = { apiKey: string; from: { name?: string; email: string
  * normal locally. A key with a missing or malformed sender is an error, reported by `problem`.
  */
 export function brevoConfig(env: Record<string, string | undefined> = process.env): { config: BrevoConfig | null; problem?: string } {
+  // No key: emails are only printed to the console, so the sender settings don't matter.
+  if (!env.BREVO_API_KEY?.trim()) return { config: null };
   const parsed = envSchema.safeParse(env);
   if (!parsed.success) {
     return { config: null, problem: parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") };
