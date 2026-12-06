@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { AppError, isUniqueViolation } from "@/lib/errors";
 import { categoryKeys, planTransition, seatFullMessage } from "@/lib/domain/transition";
 import { seatDelta, type Status } from "@/lib/domain/status";
+import { emailIsDue, normalizeEmail } from "@/lib/domain/outbox";
 import type { DataStore, RecordKind, RegistrationWithEvent } from "./types";
 
 /** Minimal shape shared by the Prisma delegates used for simple records. */
@@ -163,7 +164,7 @@ export const prismaStore: DataStore = {
   deleteProject: (id) => prisma.project.delete({ where: { id } }),
 
   async createMessage(data) {
-    await prisma.contactMessage.create({ data });
+    return (await prisma.contactMessage.create({ data })).id;
   },
   listMessages: () => prisma.contactMessage.findMany({ orderBy: { createdAt: "desc" }, take: 500 }),
   countUnreadMessages: () => prisma.contactMessage.count({ where: { read: false } }),
@@ -237,6 +238,49 @@ export const prismaStore: DataStore = {
   async setSetting(key, value) {
     await prisma.siteSetting.upsert({ where: { key }, create: { key, value }, update: { value } });
   },
+
+  async enqueueEmail(data) {
+    try {
+      return { email: await prisma.emailOutbox.create({ data }), created: true };
+    } catch (e) {
+      if (!isUniqueViolation(e)) throw e;
+      return { email: (await prisma.emailOutbox.findUnique({ where: { dedupeKey: data.dedupeKey } }))!, created: false };
+    }
+  },
+  findEmail: (id) => prisma.emailOutbox.findUnique({ where: { id } }),
+  listEmails: (take) => prisma.emailOutbox.findMany({ orderBy: { createdAt: "desc" }, take }),
+  listDueEmails: (now, take) =>
+    prisma.emailOutbox.findMany({ where: { status: { in: ["QUEUED", "SENDING"] }, nextAttemptAt: { lte: now } }, orderBy: { createdAt: "asc" }, take }),
+  claimEmail(id, now, leaseUntil, day, cap) {
+    return tx(async (t) => {
+      const email = await t.emailOutbox.findUnique({ where: { id } });
+      if (!email) return { ok: false, reason: "missing" } as const;
+      if (!emailIsDue(email, now)) return { ok: false, reason: "not_due" } as const;
+      const used = (await t.emailDay.findUnique({ where: { day } }))?.count ?? 0;
+      if (used >= cap) return { ok: false, reason: "capped" } as const;
+      await t.emailDay.upsert({ where: { day }, create: { day, count: 1 }, update: { count: { increment: 1 } } });
+      const claimed = await t.emailOutbox.update({ where: { id }, data: { status: "SENDING", nextAttemptAt: leaseUntil } });
+      return { ok: true, email: claimed } as const;
+    });
+  },
+  async updateEmail(id, data) {
+    await prisma.emailOutbox.update({ where: { id }, data });
+  },
+  async deleteEmailsBefore(before) {
+    return (await prisma.emailOutbox.deleteMany({ where: { createdAt: { lt: before } } })).count;
+  },
+  async emailsOnDay(day) {
+    return (await prisma.emailDay.findUnique({ where: { day } }))?.count ?? 0;
+  },
+  async suppressEmail(email, reason) {
+    const key = normalizeEmail(email);
+    await prisma.emailSuppression.upsert({ where: { email: key }, create: { email: key, reason }, update: { reason } });
+  },
+  async unsuppressEmail(email) {
+    await prisma.emailSuppression.deleteMany({ where: { email: normalizeEmail(email) } });
+  },
+  findSuppression: (email) => prisma.emailSuppression.findUnique({ where: { email: normalizeEmail(email) } }),
+  listSuppressions: () => prisma.emailSuppression.findMany({ orderBy: { createdAt: "desc" } }),
 
   async hitRateLimit(key, windowEnd) {
     const hit = await prisma.rateLimitHit.upsert({

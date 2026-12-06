@@ -269,3 +269,45 @@ model SiteSetting {
   value     String
   updatedAt DateTime @updatedAt
 }
+
+/**
+ * Outgoing email queue. Every email is stored here first, then sent (straight away, and retried
+ * with backoff if the provider fails). `dedupeKey` makes each email go out at most once.
+ */
+model EmailOutbox {
+  id             String    @id @default(cuid())
+  dedupeKey      String    @unique
+  kind           String
+  registrationId String?
+  to             String
+  subject        String
+  html           String
+  text           String
+  /** JSON: [{ "name": "ticket.png", "content": "<base64>" }] */
+  attachments    String?
+  /** QUEUED | SENDING | SENT | FAILED | SUPPRESSED | LOGGED (no provider configured) */
+  status         String    @default("QUEUED")
+  attempts       Int       @default(0)
+  nextAttemptAt  DateTime  @default(now())
+  lastError      String?
+  messageId      String?
+  sentAt         DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+/** Addresses we must not email again (hard bounce, spam complaint), fed by the Brevo webhook. */
+model EmailSuppression {
+  email     String   @id
+  reason    String
+  createdAt DateTime @default(now())
+}
+
+/** Emails handed to the provider per UTC day, for the daily cap. */
+model EmailDay {
+  day   String @id
+  count Int    @default(0)
+}

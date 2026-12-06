@@ -11,8 +11,9 @@ import {
 import { AppError } from "@/lib/errors";
 import { canTakeSeat, categoryKeys, planTransition, seatFullMessage } from "@/lib/domain/transition";
 import { seatDelta, type Status } from "@/lib/domain/status";
+import { emailIsDue, normalizeEmail } from "@/lib/domain/outbox";
 import { EVENT_DEFAULTS } from "./defaults";
-import type { AdminUser, AuditLog, ContactMessage, DataStore, Event, Project, RecordKind, Registration, RegistrationWithEvent, TeamMember, VolunteerApplication } from "./types";
+import type { AdminUser, AuditLog, ContactMessage, DataStore, EmailOutbox, EmailSuppression, Event, Project, RecordKind, Registration, RegistrationWithEvent, TeamMember, VolunteerApplication } from "./types";
 
 /* ------------------------------------------------------------------ */
 /* Connection                                                          */
@@ -361,7 +362,7 @@ export const firestoreStore: DataStore = {
   /* ---------------- Messages ---------------- */
 
   async createMessage(data) {
-    await col("messages").add({ ...data, read: false, createdAt: new Date() });
+    return (await col("messages").add({ ...data, read: false, createdAt: new Date() })).id;
   },
   async listMessages() {
     return (await col("messages").orderBy("createdAt", "desc").limit(500).get()).docs.map((d) => fromDoc<ContactMessage>(d));
@@ -483,6 +484,79 @@ export const firestoreStore: DataStore = {
   },
   async setSetting(key, value) {
     await col("settings").doc(keyId(key)).set({ key, value, updatedAt: new Date() });
+  },
+
+  /* ---------------- Email outbox ---------------- */
+  // The document id is the dedupeKey, so creating the same email twice fails instead of duplicating it.
+
+  async enqueueEmail(data) {
+    const ref = col("emails").doc(encodeURIComponent(data.dedupeKey));
+    const now = new Date();
+    try {
+      await ref.create({ ...data, status: "QUEUED", attempts: 0, lastError: null, messageId: null, sentAt: null, createdAt: now, updatedAt: now });
+      return { email: (await getOne<EmailOutbox>(ref))!, created: true };
+    } catch (e) {
+      const code = (e as { code?: number | string }).code;
+      if (code !== 6 && code !== "ALREADY_EXISTS") throw e;
+      return { email: (await getOne<EmailOutbox>(ref))!, created: false };
+    }
+  },
+  findEmail: (id) => getOne<EmailOutbox>(col("emails").doc(id)),
+  async listEmails(take) {
+    return (await col("emails").orderBy("createdAt", "desc").limit(take).get()).docs.map((d) => fromDoc<EmailOutbox>(d));
+  },
+  async listDueEmails(now, take) {
+    // Single-field filter only, so no composite index is needed; the queue is small.
+    const q = await col("emails").where("status", "in", ["QUEUED", "SENDING"]).get();
+    return q.docs
+      .map((d) => fromDoc<EmailOutbox>(d))
+      .filter((e) => emailIsDue(e, now))
+      .sort((a, b) => +a.createdAt - +b.createdAt)
+      .slice(0, take);
+  },
+  claimEmail(id, now, leaseUntil, day, cap) {
+    const ref = col("emails").doc(id);
+    const dayRef = col("emaildays").doc(day);
+    return runTx(async (t) => {
+      const [s, d] = await Promise.all([t.get(ref), t.get(dayRef)]);
+      if (!s.exists) return { ok: false, reason: "missing" } as const;
+      const email = fromDoc<EmailOutbox>(s);
+      if (!emailIsDue(email, now)) return { ok: false, reason: "not_due" } as const;
+      const used = (d.exists ? (d.get("count") as number) : 0) || 0;
+      if (used >= cap) return { ok: false, reason: "capped" } as const;
+      t.set(dayRef, { day, count: used + 1 });
+      t.update(ref, { status: "SENDING", nextAttemptAt: leaseUntil, updatedAt: now });
+      return { ok: true, email: { ...email, status: "SENDING", nextAttemptAt: leaseUntil } } as const;
+    });
+  },
+  async updateEmail(id, data) {
+    await col("emails").doc(id).update({ ...data, updatedAt: new Date() });
+  },
+  async deleteEmailsBefore(before) {
+    const old = await col("emails").where("createdAt", "<", before).limit(400).get();
+    if (old.empty) return 0;
+    const batch = db().batch();
+    old.docs.forEach((d) => batch.delete(d.ref));
+    await batch.commit();
+    return old.size;
+  },
+  async emailsOnDay(day) {
+    const d = await col("emaildays").doc(day).get();
+    return d.exists ? ((d.get("count") as number) ?? 0) : 0;
+  },
+  async suppressEmail(email, reason) {
+    const key = normalizeEmail(email);
+    await col("suppressions").doc(encodeURIComponent(key)).set({ email: key, reason, createdAt: new Date() });
+  },
+  async unsuppressEmail(email) {
+    await col("suppressions").doc(encodeURIComponent(normalizeEmail(email))).delete();
+  },
+  async findSuppression(email) {
+    const s = await col("suppressions").doc(encodeURIComponent(normalizeEmail(email))).get();
+    return s.exists ? (fromDoc<EmailSuppression & { id: string }>(s) as EmailSuppression) : null;
+  },
+  async listSuppressions() {
+    return (await col("suppressions").get()).docs.map((d) => fromDoc<EmailSuppression>(d)).sort((a, b) => +b.createdAt - +a.createdAt);
   },
 
   /* ---------------- Rate limiting ---------------- */

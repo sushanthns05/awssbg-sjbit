@@ -14,6 +14,9 @@ export async function wipe() {
     return;
   }
   const { prisma } = await import("@/lib/db");
+  await prisma.emailOutbox.deleteMany();
+  await prisma.emailSuppression.deleteMany();
+  await prisma.emailDay.deleteMany();
   await prisma.registration.deleteMany();
   await prisma.auditLog.deleteMany();
   await prisma.rateLimitHit.deleteMany();

@@ -1,11 +1,11 @@
-import type { AdminUser, AgendaItem, AuditLog, ContactMessage, Event, Faq, Project, Registration, Speaker, TeamMember, VolunteerApplication } from "@prisma/client";
+import type { AdminUser, AgendaItem, AuditLog, ContactMessage, EmailOutbox, EmailSuppression, Event, Faq, Project, Registration, Speaker, TeamMember, VolunteerApplication } from "@prisma/client";
 import type { Status } from "@/lib/domain/status";
 
 /**
  * Domain record types. They mirror the Prisma models so the SQLite (local) and Firestore
  * (production) stores return exactly the same shapes.
  */
-export type { AdminUser, AgendaItem, AuditLog, ContactMessage, Event, Faq, Project, Registration, Speaker, TeamMember, VolunteerApplication };
+export type { AdminUser, AgendaItem, AuditLog, ContactMessage, EmailOutbox, EmailSuppression, Event, Faq, Project, Registration, Speaker, TeamMember, VolunteerApplication };
 export type RegistrationWithEvent = Registration & { event: Event };
 
 type Auto = "id" | "createdAt" | "updatedAt";
@@ -37,6 +37,12 @@ export type RegistrationPatch = Partial<Pick<Registration, "meetupVerifiedAt" | 
 export type TeamMemberInput = Omit<TeamMember, Auto>;
 export type ProjectInput = Omit<Project, Auto>;
 export type AuditInput = Omit<AuditLog, "id" | "createdAt">;
+
+export type EmailInput = Pick<EmailOutbox, "dedupeKey" | "kind" | "registrationId" | "to" | "subject" | "html" | "text" | "attachments" | "nextAttemptAt">;
+/** Fields the sender may change after an attempt. */
+export type EmailPatch = Partial<Pick<EmailOutbox, "status" | "attempts" | "nextAttemptAt" | "lastError" | "messageId" | "sentAt">>;
+/** Result of trying to reserve an email for sending. */
+export type EmailClaim = { ok: true; email: EmailOutbox } | { ok: false; reason: "not_due" | "capped" | "missing" };
 
 export type TransitionResult = { before: Status; reg: RegistrationWithEvent };
 
@@ -98,7 +104,8 @@ export interface DataStore {
   deleteProject(id: string): Promise<Project>;
 
   // Contact messages
-  createMessage(data: { name: string; email: string; message: string }): Promise<void>;
+  /** Returns the new message's id. */
+  createMessage(data: { name: string; email: string; message: string }): Promise<string>;
   listMessages(): Promise<ContactMessage[]>;
   countUnreadMessages(): Promise<number>;
   setMessageRead(id: string, read: boolean): Promise<void>;
@@ -132,6 +139,28 @@ export interface DataStore {
   listCounters(): Promise<{ key: string; count: number }[]>;
   getSetting(key: string): Promise<string | null>;
   setSetting(key: string, value: string): Promise<void>;
+
+  // Email outbox
+  /** Stores an email unless one with the same dedupeKey exists; returns the stored record either way. */
+  enqueueEmail(data: EmailInput): Promise<{ email: EmailOutbox; created: boolean }>;
+  findEmail(id: string): Promise<EmailOutbox | null>;
+  /** Newest first. */
+  listEmails(take: number): Promise<EmailOutbox[]>;
+  /** QUEUED, or SENDING whose lease ran out, with nextAttemptAt <= now. Oldest first. */
+  listDueEmails(now: Date, take: number): Promise<EmailOutbox[]>;
+  /**
+   * Atomically reserves a due email for one sender: marks it SENDING until `leaseUntil` and counts it
+   * against `day`, refusing once `cap` emails were reserved that day.
+   */
+  claimEmail(id: string, now: Date, leaseUntil: Date, day: string, cap: number): Promise<EmailClaim>;
+  updateEmail(id: string, data: EmailPatch): Promise<void>;
+  /** Deletes emails created before `before` (stored content has names and addresses). Returns how many. */
+  deleteEmailsBefore(before: Date): Promise<number>;
+  emailsOnDay(day: string): Promise<number>;
+  suppressEmail(email: string, reason: string): Promise<void>;
+  unsuppressEmail(email: string): Promise<void>;
+  findSuppression(email: string): Promise<EmailSuppression | null>;
+  listSuppressions(): Promise<EmailSuppression[]>;
 
   /** Increments a fixed-window rate-limit counter and returns the new count. */
   hitRateLimit(key: string, windowEnd: Date): Promise<number>;
