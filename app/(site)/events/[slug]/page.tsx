@@ -16,11 +16,12 @@ import { registrationQr } from "@/lib/promo-qr";
 import { VolunteerCta } from "@/components/site/volunteer-cta";
 import { SpeakersGrid } from "@/components/events/speakers-grid";
 import { AgendaTimeline } from "@/components/events/agenda-timeline";
-import { eventTags } from "@/lib/domain/event";
+import { eventTags, registrationState } from "@/lib/domain/event";
 import { RegisterButton } from "@/components/events/live-bits";
 import { StickyRegisterBar } from "@/components/events/sticky-cta";
 import { formatDate, formatTime } from "@/lib/format";
 import { site } from "@/content/site";
+import { siteUrl } from "@/lib/utils";
 
 export const revalidate = 60;
 
@@ -35,7 +36,13 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const e = await findEvent((await params).slug);
   if (!e) return { title: "Event not found" };
-  return { title: e.title, description: `${e.tagline} ${formatDate(e.startsAt)}, ${formatTime(e.startsAt)} IST at ${e.venue}.`, openGraph: { title: e.title, description: e.tagline } };
+  return {
+    title: e.title,
+    description: `${e.tagline} ${formatDate(e.startsAt)}, ${formatTime(e.startsAt)} IST at ${e.venue}.`,
+    alternates: { canonical: `/events/${e.slug}/` },
+    openGraph: { type: "website", title: e.title, description: e.tagline, url: `/events/${e.slug}/` },
+    twitter: { card: "summary_large_image", title: e.title, description: e.tagline },
+  };
 }
 
 export default async function EventPage({ params }: Props) {
@@ -59,8 +66,32 @@ export default async function EventPage({ params }: Props) {
     endDate: event.endsAt.toISOString(),
     eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
     eventStatus: "https://schema.org/EventScheduled",
-    location: { "@type": "Place", name: event.venue, address: site.address.lines.join(", ") },
-    organizer: { "@type": "Organization", name: site.name },
+    url: siteUrl(`/events/${event.slug}/`),
+    image: [siteUrl(`/events/${event.slug}/opengraph-image`)],
+    location: {
+      "@type": "Place",
+      name: venueDetail ? `${venueDetail}, ${event.venue}` : event.venue,
+      address: { "@type": "PostalAddress", streetAddress: site.address.lines.slice(0, 2).join(", "), addressLocality: "Bengaluru", addressRegion: "Karnataka", postalCode: "560060", addressCountry: "IN" },
+    },
+    organizer: { "@type": "Organization", name: site.name, url: siteUrl("/") },
+    isAccessibleForFree: true,
+    // Free entry. Availability as of the last publish (the site rebuilds whenever registration changes).
+    ...(event.hasRegistration && {
+      offers: {
+        "@type": "Offer",
+        price: 0,
+        priceCurrency: "INR",
+        url: siteUrl(`/events/${event.slug}/register/`),
+        availability: (() => {
+          const s = registrationState(event);
+          if (s.open) return s.mode === "waitlist" ? "https://schema.org/LimitedAvailability" : "https://schema.org/InStock";
+          if (s.reason === "full") return "https://schema.org/SoldOut";
+          if (s.reason === "not_yet") return "https://schema.org/PreOrder";
+          return undefined; // closed for now: say nothing rather than something misleading
+        })(),
+        ...(event.registrationOpensAt && { validFrom: event.registrationOpensAt.toISOString() }),
+      },
+    }),
   };
 
   return (
