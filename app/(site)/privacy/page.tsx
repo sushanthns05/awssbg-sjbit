@@ -45,7 +45,7 @@ export default function PrivacyPage() {
           </div>
           <div>
             <h2>How long we keep it</h2>
-            <p>Registration data is kept for up to 12 months after the event for attendance records, then deleted. TODO: confirm the retention period with the faculty coordinator.
+            <p>Registration data is kept for up to 12 months after the event for attendance records, then deleted.
               Copies of the emails we send you are kept for 30 days, so we can resend one if it goes missing, then deleted.</p>
           </div>
           <div>
