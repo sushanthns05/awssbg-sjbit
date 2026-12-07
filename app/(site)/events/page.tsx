@@ -9,12 +9,14 @@ import { getPublicSnapshot, splitEvents } from "@/lib/public-data";
 import { eventTags, venueLine } from "@/lib/domain/event";
 import { RegisterButton, SeatsLeftText } from "@/components/events/live-bits";
 import { formatDate, formatShortDate, formatTime } from "@/lib/format";
+import { PlannedEvents } from "@/components/events/planned-events";
 
 export const metadata: Metadata = { alternates: { canonical: "/events/" }, title: "Events", description: "Upcoming and past events from AWS SBG SJBIT." };
 export const revalidate = 30;
 
 export default async function EventsPage() {
-  const { upcoming, past } = splitEvents(await getPublicSnapshot());
+  const snapshot = await getPublicSnapshot();
+  const { upcoming, past } = splitEvents(snapshot);
   return (
     <>
       <PageHero eyebrow="Events" title={<>Show up. <span className="text-gradient">Build something.</span></>} lead="Workshops, hackathons, talks and build nights. Seats are limited, so register early." />
@@ -64,6 +66,17 @@ export default async function EventsPage() {
           </div>
         )}
       </Section>
+
+      {snapshot.plannedEvents.length > 0 && (
+        <Section className="pt-0 sm:pt-0" id="planned">
+          <SectionHeading
+            eyebrow="Roadmap"
+            title="What we're planning"
+            lead="Our plan for the coming months. Dates and formats are tentative until each event is announced here with registration."
+          />
+          <PlannedEvents plans={snapshot.plannedEvents} />
+        </Section>
+      )}
 
       <Section className="pt-0 sm:pt-0">
         <SectionHeading eyebrow="Timeline" title="Past events" />

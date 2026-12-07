@@ -15,6 +15,8 @@ import type { SpeakerView } from "@/components/events/speakers-grid";
 import type { FaqView } from "@/components/site/faq-list";
 import { sortFaqs } from "@/lib/services/faq";
 import { isVolunteeringOpen } from "@/lib/services/volunteers";
+import { listPlannedEvents } from "@/lib/services/planned-events";
+import { plannedEventDefaults, type PlannedEvent } from "@/content/planned-events";
 import { parseJson, siteUrl } from "@/lib/utils";
 import { buildIcs, googleCalendarUrl } from "@/lib/ics";
 
@@ -37,6 +39,8 @@ export type PublicSnapshot = {
   showMeetup: boolean;
   /** Volunteer applications open (Admin → Settings). Refreshed live in the browser. */
   volunteerOpen: boolean;
+  /** Tentative event roadmap (Admin → Planned events). */
+  plannedEvents: PlannedEvent[];
 };
 
 const byOrder = <T extends { order: number; createdAt: Date }>(list: T[]) => [...list].sort((a, b) => a.order - b.order || +a.createdAt - +b.createdAt);
@@ -56,7 +60,7 @@ export async function snapshotFromDb(): Promise<PublicSnapshot> {
     store().listRecords("speakers"),
     store().listRecords("faqs"),
   ]);
-  const volunteerOpen = await isVolunteeringOpen();
+  const [volunteerOpen, plannedEvents] = await Promise.all([isVolunteeringOpen(), listPlannedEvents()]);
   const eventIds = new Set(events.map((e) => e.id));
   return {
     events,
@@ -67,6 +71,7 @@ export async function snapshotFromDb(): Promise<PublicSnapshot> {
     faqs: sortFaqs(faqs.filter((f) => f.published)),
     showMeetup: computeShowMeetup(events),
     volunteerOpen,
+    plannedEvents,
   };
 }
 
@@ -89,6 +94,7 @@ function snapshotFromFile(file: string): PublicSnapshot {
     faqs: (d.faqs ?? []).map(revive),
     showMeetup: d.showMeetup,
     volunteerOpen: d.volunteerOpen ?? true,
+    plannedEvents: d.plannedEvents ?? plannedEventDefaults,
   };
 }
 
@@ -169,7 +175,7 @@ function snapshotFromContent(): PublicSnapshot {
   const faqs: Faq[] = faqSeeds
     .filter((f) => !/TODO/.test(f.question + f.answer))
     .map((f, i) => ({ id: `faq-${i}`, question: f.question, answer: f.answer, category: f.category, order: i, published: true, createdAt: epoch, updatedAt: epoch }));
-  return { events, team, projects, agenda: [], speakers: [], faqs, showMeetup: computeShowMeetup(events), volunteerOpen: true };
+  return { events, team, projects, agenda: [], speakers: [], faqs, showMeetup: computeShowMeetup(events), volunteerOpen: true, plannedEvents: plannedEventDefaults };
 }
 
 export const getPublicSnapshot = cache(async (): Promise<PublicSnapshot> => {

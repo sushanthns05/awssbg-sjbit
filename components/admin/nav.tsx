@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
-import { LayoutDashboard, CalendarCog, Users, FileUp, ScanLine, Download, Inbox, UserRound, FolderGit2, ScrollText, KeyRound, LogOut, ExternalLink, ListOrdered, Mic, HelpCircle, HandHeart, Settings, Mail } from "lucide-react";
+import { LayoutDashboard, CalendarCog, Users, FileUp, ScanLine, Download, Inbox, UserRound, FolderGit2, ScrollText, KeyRound, LogOut, ExternalLink, ListOrdered, Mic, HelpCircle, HandHeart, Settings, Mail, Route } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const items = [
@@ -11,6 +11,7 @@ const items = [
   { href: "/admin/registrations", label: "Applications", icon: Users, superOnly: false },
   { href: "/admin/checkin", label: "Check-in", icon: ScanLine, superOnly: false },
   { href: "/admin/events", label: "Events & seats", icon: CalendarCog, superOnly: true },
+  { href: "/admin/planned-events", label: "Planned events", icon: Route, superOnly: true },
   { href: "/admin/agenda", label: "Agenda", icon: ListOrdered, superOnly: true },
   { href: "/admin/speakers", label: "Speakers", icon: Mic, superOnly: true },
   { href: "/admin/faq", label: "FAQ", icon: HelpCircle, superOnly: true },

@@ -10,6 +10,7 @@ import { fromIstInputValue } from "@/lib/format";
 import { agendaItemSchema, eventSchema, eventSettingsSchema, faqSchema, projectSchema, speakerSchema, teamMemberSchema, VOLUNTEER_STATUSES } from "@/lib/validation";
 import * as volunteerService from "@/lib/services/volunteers";
 import * as faqService from "@/lib/services/faq";
+import * as plannedEventService from "@/lib/services/planned-events";
 import * as agendaService from "@/lib/services/agenda";
 import * as speakerService from "@/lib/services/speakers";
 import {
@@ -469,4 +470,36 @@ export async function updateVolunteerAction(id: string, fd: FormData) {
       .parse({ status: str(fd, "status"), notes: str(fd, "notes") });
     await volunteerService.updateVolunteer(z.string().max(64).parse(id), d, admin.email);
   }, "Saved");
+}
+
+/* ---------------------------- Planned events ----------------------------- */
+
+export async function savePlannedEventAction(id: string | null, fd: FormData) {
+  return run(async () => {
+    const admin = await requireAdmin("SUPERADMIN");
+    const d = plannedEventService.plannedEventSchema.parse({
+      title: str(fd, "title"),
+      type: str(fd, "type"),
+      format: str(fd, "format"),
+      when: str(fd, "when"),
+      description: str(fd, "description"),
+      link: str(fd, "link"),
+      confirmed: bool(fd, "confirmed"),
+    });
+    await plannedEventService.savePlannedEvent(id === null ? null : z.string().max(64).parse(id), d, admin.email);
+  }, id ? "Planned event saved" : "Planned event added");
+}
+
+export async function deletePlannedEventAction(id: string) {
+  return run(async () => {
+    const admin = await requireAdmin("SUPERADMIN");
+    await plannedEventService.deletePlannedEvent(z.string().max(64).parse(id), admin.email);
+  }, "Planned event removed");
+}
+
+export async function movePlannedEventAction(id: string, direction: "up" | "down") {
+  return run(async () => {
+    const admin = await requireAdmin("SUPERADMIN");
+    await plannedEventService.movePlannedEvent(z.string().max(64).parse(id), z.enum(["up", "down"]).parse(direction), admin.email);
+  });
 }
