@@ -44,6 +44,14 @@ model Event {
   meetupConfirmHours   Int? // approvals not confirmed on Meetup within N hours expire (null = never)
   reminderHours        Int      @default(48)
 
+  // Smart waitlist (all off by default, so existing events behave exactly as before)
+  autoPromote          Boolean  @default(false) // offer freed seats to the waitlist with a claim window
+  claimWindowMinutes   Int      @default(120)   // how long an offered seat waits to be claimed
+  selfRelease          Boolean  @default(false) // attendees can release their own seat from the status page
+  noShowRelease        Boolean  @default(false) // on event day, confirmed attendees not checked in become no-shows
+  noShowReleaseAt      DateTime? // when that happens (null = 15 minutes after the start)
+  noShowReleasedAt     DateTime? // set once the event-day release has run (keeps the job idempotent)
+
   // Seat counters, only ever changed atomically inside lib/services/registrations.ts
   seatsTaken           Int      @default(0)
   sjbitSeatsTaken      Int      @default(0)
@@ -90,6 +98,11 @@ model Registration {
   checkedInAt        DateTime?
   checkedInBy        String?
   reminderSentAt     DateTime?
+  offeredAt          DateTime? // waitlist offer: when the seat was offered
+  offerExpiresAt     DateTime? // ...and until when it can be claimed
+  offerNonce         String?   // single-use part of the signed claim link; cleared when the offer ends
+  offerReminderSentAt DateTime? // "30 minutes left" email sent
+  releasedAt         DateTime? // attendee released their own seat
   statusReason       String?
   notes              String?
 

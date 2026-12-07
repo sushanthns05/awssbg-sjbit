@@ -1,9 +1,10 @@
 import { store, type NewRegistration, type Registration, type RegistrationPatch } from "@/lib/data";
 import { isStatus, type Status } from "@/lib/domain/status";
+import type { TransitionOpts } from "@/lib/domain/transition";
 
 export type { RegistrationWithEvent } from "@/lib/data";
 
-export const applyTransition = (id: string, to: Status, actor: string, opts: { reason?: string | null } = {}) => store().transition(id, to, actor, opts.reason);
+export const applyTransition = (id: string, to: Status, actor: string, opts: TransitionOpts = {}) => store().transition(id, to, actor, opts);
 export const deleteRegistration = (id: string) => store().deleteRegistration(id);
 export const reconcileSeatCounters = (eventId: string) => store().reconcileSeats(eventId);
 export const createRegistration = (data: NewRegistration) => store().createRegistration(data);

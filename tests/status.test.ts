@@ -19,8 +19,9 @@ describe("status lifecycle", () => {
     for (const s of STATUSES) expect(canTransition("CHECKED_IN", s)).toBe(false);
   });
 
-  it("only APPROVED, CONFIRMED and CHECKED_IN hold seats", () => {
-    expect(STATUSES.filter(holdsSeat)).toEqual(["APPROVED", "CONFIRMED", "CHECKED_IN"]);
+  it("only OFFERED, APPROVED, CONFIRMED and CHECKED_IN hold seats", () => {
+    // An offered seat is held during its claim window, so it can't be offered to two people.
+    expect(STATUSES.filter(holdsSeat)).toEqual(["OFFERED", "APPROVED", "CONFIRMED", "CHECKED_IN"]);
   });
 
   it("computes seat deltas for every allowed transition", () => {

@@ -2,7 +2,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { AppError, isUniqueViolation } from "@/lib/errors";
 import { categoryKeys, planTransition, seatFullMessage } from "@/lib/domain/transition";
-import { seatDelta, type Status } from "@/lib/domain/status";
+import { SEAT_HOLDING, seatDelta, type Status } from "@/lib/domain/status";
 import { emailIsDue, normalizeEmail } from "@/lib/domain/outbox";
 import type { DataStore, RecordKind, RegistrationWithEvent } from "./types";
 
@@ -94,11 +94,11 @@ export const prismaStore: DataStore = {
   countRegistrations: (eventId) => prisma.registration.count({ where: { eventId } }),
   updateRegistration: (id, data) => prisma.registration.update({ where: { id }, data, ...withEvent }),
 
-  transition(id, to, actor, reason) {
+  transition(id, to, actor, opts) {
     return tx(async (t) => {
       const reg = await t.registration.findUnique({ where: { id }, ...withEvent });
       if (!reg) throw new AppError("NOT_FOUND", "Registration not found");
-      const plan = planTransition(reg, to, actor, reason);
+      const plan = planTransition(reg, to, actor, opts);
       if (plan.delta === 1) {
         // Conditional UPDATE evaluated by the database: two concurrent approvals can never both take the last seat.
         const k = categoryKeys(reg.seatCategory);
@@ -115,6 +115,17 @@ export const prismaStore: DataStore = {
     });
   },
 
+  async extendOffer(id, nonce, until) {
+    // Conditional UPDATE: a claim or expiry landing first makes this a no-op.
+    const res = await prisma.registration.updateMany({ where: { id, status: "OFFERED", offerNonce: nonce }, data: { offerExpiresAt: until, offerReminderSentAt: null } });
+    return res.count === 1;
+  },
+
+  async markNoShowReleased(eventId, at) {
+    const res = await prisma.event.updateMany({ where: { id: eventId, noShowReleasedAt: null }, data: { noShowReleasedAt: at } });
+    return res.count === 1;
+  },
+
   deleteRegistration(id) {
     return tx(async (t) => {
       const reg = await t.registration.findUnique({ where: { id } });
@@ -129,7 +140,7 @@ export const prismaStore: DataStore = {
     await tx(async (t) => {
       const groups = await t.registration.groupBy({
         by: ["seatCategory"],
-        where: { eventId, status: { in: ["APPROVED", "CONFIRMED", "CHECKED_IN"] } },
+        where: { eventId, status: { in: [...SEAT_HOLDING] } },
         _count: { _all: true },
       });
       const sjbit = groups.find((g) => g.seatCategory === "SJBIT")?._count._all ?? 0;

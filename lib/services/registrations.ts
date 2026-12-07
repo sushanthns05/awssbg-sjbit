@@ -318,13 +318,27 @@ export type EventSettings = {
   waitlistEnabled: boolean;
   meetupConfirmHours: number | null;
   reminderHours: number;
+  /** Smart-waitlist settings; left out = keep the event's current values. */
+  autoPromote?: boolean;
+  claimWindowMinutes?: number;
+  selfRelease?: boolean;
+  noShowRelease?: boolean;
+  noShowReleaseAt?: Date | null;
   overrideCapacity: boolean;
 };
 
 export async function updateEventSettings(eventId: string, s: EventSettings, actor: string) {
-  const { overrideCapacity, ...data } = s;
+  const { overrideCapacity, ...given } = s;
   const event = await getEventById(eventId);
   if (!event) throw new AppError("NOT_FOUND", "Event not found");
+  const data = {
+    ...given,
+    autoPromote: given.autoPromote ?? event.autoPromote,
+    claimWindowMinutes: given.claimWindowMinutes ?? event.claimWindowMinutes,
+    selfRelease: given.selfRelease ?? event.selfRelease,
+    noShowRelease: given.noShowRelease ?? event.noShowRelease,
+    noShowReleaseAt: given.noShowReleaseAt === undefined ? event.noShowReleaseAt : given.noShowReleaseAt,
+  };
   const problems: string[] = [];
   if (data.capacity < event.seatsTaken) problems.push(`capacity ${data.capacity} is below the ${event.seatsTaken} seats already approved`);
   if (data.sjbitQuota != null && data.sjbitQuota < event.sjbitSeatsTaken)

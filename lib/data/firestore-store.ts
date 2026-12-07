@@ -10,7 +10,7 @@ import {
 } from "firebase-admin/firestore";
 import { AppError } from "@/lib/errors";
 import { canTakeSeat, categoryKeys, planTransition, seatFullMessage } from "@/lib/domain/transition";
-import { seatDelta, type Status } from "@/lib/domain/status";
+import { SEAT_HOLDING, seatDelta, type Status } from "@/lib/domain/status";
 import { emailIsDue, normalizeEmail } from "@/lib/domain/outbox";
 import { EVENT_DEFAULTS } from "./defaults";
 import type { AdminUser, AuditLog, ContactMessage, DataStore, EmailOutbox, EmailSuppression, Event, Project, RecordKind, Registration, RegistrationWithEvent, TeamMember, VolunteerApplication } from "./types";
@@ -62,9 +62,18 @@ const keys = () => col("keys");
 /* Helpers                                                             */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Fields added after documents were first written. Firestore has no schema migrations, so older
+ * documents get these values when read (the same defaults the SQLite migration applies).
+ */
+const ADDED_FIELDS: Record<string, Record<string, unknown>> = {
+  events: { autoPromote: false, claimWindowMinutes: 120, selfRelease: false, noShowRelease: false, noShowReleaseAt: null, noShowReleasedAt: null },
+  registrations: { offeredAt: null, offerExpiresAt: null, offerNonce: null, offerReminderSentAt: null, releasedAt: null },
+};
+
 /** Snapshot → plain record with Firestore Timestamps turned back into Dates. */
 function fromDoc<T>(snap: DocumentSnapshot): T {
-  const out: Record<string, unknown> = { id: snap.id };
+  const out: Record<string, unknown> = { ...ADDED_FIELDS[snap.ref.parent.id.slice(PREFIX().length)], id: snap.id };
   for (const [k, v] of Object.entries(snap.data() ?? {})) out[k] = v instanceof Timestamp ? v.toDate() : v;
   return out as T;
 }
@@ -200,6 +209,11 @@ export const firestoreStore: DataStore = {
       reminderSentAt: null,
       statusReason: null,
       notes: null,
+      offeredAt: null,
+      offerExpiresAt: null,
+      offerNonce: null,
+      offerReminderSentAt: null,
+      releasedAt: null,
       createdAt: now,
       updatedAt: now,
     };
@@ -239,7 +253,7 @@ export const firestoreStore: DataStore = {
     return (await withEvent(await getOne<Registration>(ref)))!;
   },
 
-  transition(id, to, actor, reason) {
+  transition(id, to, actor, opts) {
     return runTx(async (t) => {
       // Firestore re-runs this whole function if the registration or event changed concurrently,
       // so the seat check below always sees the latest counts.
@@ -249,7 +263,7 @@ export const firestoreStore: DataStore = {
       const es = await t.get(events().doc(reg.eventId));
       if (!es.exists) throw new AppError("NOT_FOUND", "Event not found");
       const event = fromDoc<Event>(es);
-      const plan = planTransition(reg, to, actor, reason);
+      const plan = planTransition(reg, to, actor, opts);
       const k = categoryKeys(reg.seatCategory);
       const eventAfter = { ...event };
       if (plan.delta === 1) {
@@ -269,6 +283,24 @@ export const firestoreStore: DataStore = {
     });
   },
 
+  extendOffer(id, nonce, until) {
+    return runTx(async (t) => {
+      const s = await t.get(regs().doc(id));
+      if (!s.exists || s.get("status") !== "OFFERED" || s.get("offerNonce") !== nonce) return false;
+      t.update(s.ref, { offerExpiresAt: until, offerReminderSentAt: null, updatedAt: new Date() });
+      return true;
+    });
+  },
+
+  markNoShowReleased(eventId, at) {
+    return runTx(async (t) => {
+      const s = await t.get(events().doc(eventId));
+      if (!s.exists || s.get("noShowReleasedAt")) return false;
+      t.update(s.ref, { noShowReleasedAt: at, updatedAt: at });
+      return true;
+    });
+  },
+
   deleteRegistration(id) {
     return runTx(async (t) => {
       const rs = await t.get(regs().doc(id));
@@ -285,7 +317,7 @@ export const firestoreStore: DataStore = {
 
   async reconcileSeats(eventId) {
     const list = await firestoreStore.listRegistrations(eventId);
-    const holding = list.filter((r) => ["APPROVED", "CONFIRMED", "CHECKED_IN"].includes(r.status));
+    const holding = list.filter((r) => SEAT_HOLDING.has(r.status as Status));
     const sjbit = holding.filter((r) => r.seatCategory === "SJBIT").length;
     await events().doc(eventId).update({ seatsTaken: holding.length, sjbitSeatsTaken: sjbit, externalSeatsTaken: holding.length - sjbit, updatedAt: new Date() });
   },

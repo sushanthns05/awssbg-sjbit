@@ -21,4 +21,10 @@ export const EVENT_DEFAULTS: Omit<EventInput, "slug" | "title" | "tagline" | "de
   externalQuota: null,
   meetupConfirmHours: null,
   reminderHours: 48,
+  autoPromote: false,
+  claimWindowMinutes: 120,
+  selfRelease: false,
+  noShowRelease: false,
+  noShowReleaseAt: null,
+  noShowReleasedAt: null,
 };

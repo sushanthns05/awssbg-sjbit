@@ -8,7 +8,8 @@ export type AppErrorCode =
   | "CAPACITY_BELOW_ALLOCATED"
   | "FORBIDDEN"
   | "RATE_LIMITED"
-  | "VALIDATION";
+  | "VALIDATION"
+  | "OFFER_ENDED";
 
 const HTTP: Record<AppErrorCode, number> = {
   NOT_FOUND: 404,
@@ -21,6 +22,7 @@ const HTTP: Record<AppErrorCode, number> = {
   FORBIDDEN: 403,
   RATE_LIMITED: 429,
   VALIDATION: 400,
+  OFFER_ENDED: 410,
 };
 
 export class AppError extends Error {

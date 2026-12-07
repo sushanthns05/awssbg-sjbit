@@ -1,5 +1,6 @@
 import type { AdminUser, AgendaItem, AuditLog, ContactMessage, EmailOutbox, EmailSuppression, Event, Faq, Project, Registration, Speaker, TeamMember, VolunteerApplication } from "@prisma/client";
 import type { Status } from "@/lib/domain/status";
+import type { TransitionOpts } from "@/lib/domain/transition";
 
 /**
  * Domain record types. They mirror the Prisma models so the SQLite (local) and Firestore
@@ -25,14 +26,34 @@ export type EventSettingsData = Pick<
   | "waitlistEnabled"
   | "meetupConfirmHours"
   | "reminderHours"
+  | "autoPromote"
+  | "claimWindowMinutes"
+  | "selfRelease"
+  | "noShowRelease"
+  | "noShowReleaseAt"
 >;
 
 export type NewRegistration = Omit<
   Registration,
-  Auto | "ticketToken" | "approvedAt" | "meetupVerifiedAt" | "meetupVerifiedBy" | "confirmedAt" | "checkedInAt" | "checkedInBy" | "reminderSentAt" | "statusReason" | "notes"
+  | Auto
+  | "ticketToken"
+  | "approvedAt"
+  | "meetupVerifiedAt"
+  | "meetupVerifiedBy"
+  | "confirmedAt"
+  | "checkedInAt"
+  | "checkedInBy"
+  | "reminderSentAt"
+  | "statusReason"
+  | "notes"
+  | "offeredAt"
+  | "offerExpiresAt"
+  | "offerNonce"
+  | "offerReminderSentAt"
+  | "releasedAt"
 >;
 /** Fields an admin action may change directly (never status or seat counters). */
-export type RegistrationPatch = Partial<Pick<Registration, "meetupVerifiedAt" | "meetupVerifiedBy" | "reminderSentAt" | "notes">>;
+export type RegistrationPatch = Partial<Pick<Registration, "meetupVerifiedAt" | "meetupVerifiedBy" | "reminderSentAt" | "notes" | "offerReminderSentAt">>;
 
 export type TeamMemberInput = Omit<TeamMember, Auto>;
 export type ProjectInput = Omit<Project, Auto>;
@@ -85,7 +106,14 @@ export interface DataStore {
    * The only way a status changes: validates the transition, takes/releases a seat atomically
    * (never exceeding capacity or quota) and detects concurrent edits.
    */
-  transition(id: string, to: Status, actor: string, reason?: string | null): Promise<TransitionResult>;
+  transition(id: string, to: Status, actor: string, opts?: TransitionOpts): Promise<TransitionResult>;
+  /**
+   * Moves a live offer's deadline (admin "extend"). Only while the registration is OFFERED with this
+   * nonce; returns false otherwise (claimed, expired or re-offered meanwhile).
+   */
+  extendOffer(id: string, nonce: string, until: Date): Promise<boolean>;
+  /** Records that the event-day no-show release ran. Returns false if it had already run (only one caller wins). */
+  markNoShowReleased(eventId: string, at: Date): Promise<boolean>;
   /** Hard delete (privacy). Releases the seat if one was held. */
   deleteRegistration(id: string): Promise<Registration>;
   /** Recomputes seat counters from registrations (repair tool). */

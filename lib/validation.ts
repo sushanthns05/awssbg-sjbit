@@ -196,6 +196,11 @@ export const eventSettingsSchema = z
     waitlistEnabled: z.boolean(),
     meetupConfirmHours: z.coerce.number().int().min(1).max(24 * 60).nullable(),
     reminderHours: z.coerce.number().int().min(1).max(24 * 30),
+    autoPromote: z.boolean().default(false),
+    claimWindowMinutes: z.coerce.number().int().min(15, "Claim window must be at least 15 minutes").max(7 * 24 * 60).default(120),
+    selfRelease: z.boolean().default(false),
+    noShowRelease: z.boolean().default(false),
+    noShowReleaseAt: z.date().nullable().default(null),
     overrideCapacity: z.boolean(),
   })
   .refine((v) => !v.registrationOpensAt || !v.registrationClosesAt || v.registrationOpensAt < v.registrationClosesAt, {
