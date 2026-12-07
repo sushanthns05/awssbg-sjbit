@@ -7,7 +7,9 @@
  * LinkedIn links: `linkedinProfiles` below (tracking parameters removed). Add more in /admin/team.
  */
 export type TeamKey = "LEADERSHIP" | "TECHNICAL" | "EVENTS_PR" | "CREATIVE" | "SOCIAL" | "OPERATIONS";
-export type Tier = "LEADER" | "LEAD" | "CO_LEAD" | "MEMBER";
+export type Tier = "LEADER" | "STUDENT_CO_LEAD" | "SECRETARY" | "LEAD" | "CO_LEAD" | "MEMBER";
+/** Club-wide roles shown with the Student Leader (team "LEADERSHIP"). */
+export const CLUB_ROLES: Tier[] = ["STUDENT_CO_LEAD", "SECRETARY"];
 
 export const teams: { key: TeamKey; name: string; short: string; responsibilities: string[]; blurb: string }[] = [
   {
@@ -49,6 +51,8 @@ export const teams: { key: TeamKey; name: string; short: string; responsibilitie
 
 export const tierLabels: Record<Tier, string> = {
   LEADER: "Student Leader",
+  STUDENT_CO_LEAD: "Student Co-Lead",
+  SECRETARY: "Secretary",
   LEAD: "Lead",
   CO_LEAD: "Co-Lead",
   MEMBER: "Member",
@@ -78,7 +82,8 @@ export type SeedMember = {
 /** The role line shown on a member card, e.g. "Co-Lead, Social Media, Marketing & Outreach". */
 export function memberTitle(team: TeamKey, tier: Tier) {
   const teamName = teams.find((t) => t.key === team)?.name ?? "";
-  return tier === "LEADER" ? "Student Leader, AWS SBG SJBIT" : `${tierLabels[tier]}, ${teamName}`;
+  if (team === "LEADERSHIP") return `${tierLabels[tier]}, AWS SBG SJBIT`;
+  return `${tierLabels[tier]}, ${teamName}`;
 }
 
 /** LinkedIn profiles members shared (6 Dec 2026), keyed by roster name. */
@@ -116,6 +121,9 @@ export const members: SeedMember[] = [
     linkedin: "https://www.linkedin.com/in/kaustubh-g-40b441330",
     email: "Kaustubh9306@gmail.com",
   },
+  // Club leadership (final roster, 7 Dec 2026). Both are also in the Technical Team below.
+  m("LEADERSHIP", "STUDENT_CO_LEAD", "Sushanth N S"),
+  m("LEADERSHIP", "SECRETARY", "Rohan K"),
 
   m("TECHNICAL", "LEAD", "Sagar S"),
   m("TECHNICAL", "CO_LEAD", "Sushanth N S"),

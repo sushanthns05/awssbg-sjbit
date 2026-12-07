@@ -137,7 +137,7 @@ const list = z
 export const teamMemberSchema = z.object({
   name: text(1, 100),
   team: z.enum(["LEADERSHIP", "TECHNICAL", "EVENTS_PR", "CREATIVE", "SOCIAL", "OPERATIONS"]),
-  tier: z.enum(["LEADER", "LEAD", "CO_LEAD", "MEMBER"]),
+  tier: z.enum(["LEADER", "STUDENT_CO_LEAD", "SECRETARY", "LEAD", "CO_LEAD", "MEMBER"]),
   title: text(1, 120),
   photo: pathOrUrlOrEmpty,
   linkedin: profileUrlOrEmpty,

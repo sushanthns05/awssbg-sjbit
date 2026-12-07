@@ -5,7 +5,7 @@ import * as Tabs from "@radix-ui/react-tabs";
 import { motion } from "framer-motion";
 import type { TeamMember } from "@prisma/client";
 import { MemberCard } from "./member-card";
-import { facultyAdvisor, teams, tierLabels, type Tier } from "@/content/team";
+import { CLUB_ROLES, facultyAdvisor, teams, tierLabels, type Tier } from "@/content/team";
 import { cn } from "@/lib/utils";
 import { teamPhotoFor } from "@/lib/team-photos";
 
@@ -26,13 +26,20 @@ type Section = { value: string; label: string };
 
 export function TeamSections({ members }: { members: TeamMember[] }) {
   const leaders = members.filter((m) => m.tier === "LEADER");
+  // Student Co-Lead, then Secretary. They also sit on a team, which their card mentions.
+  const clubRoles = CLUB_ROLES.flatMap((tier) => members.filter((m) => m.team === "LEADERSHIP" && m.tier === tier && !m.vacant));
+  const alsoOn = (m: TeamMember) => {
+    const other = members.find((x) => x.team !== "LEADERSHIP" && x.name.trim().toLowerCase() === m.name.trim().toLowerCase());
+    const team = other && teams.find((t) => t.key === other.team);
+    return other && team ? `${tierLabels[other.tier as Tier]}, ${team.name}` : null;
+  };
   const teamSections = teams
     .map((t) => ({ team: t, people: members.filter((m) => m.team === t.key) }))
     .filter((s) => s.people.length > 0);
 
   const sections: Section[] = [
     { value: "faculty", label: "Faculty Advisor" },
-    ...(leaders.length > 0 ? [{ value: "leader", label: "Student Leader" }] : []),
+    ...(leaders.length > 0 ? [{ value: "leader", label: clubRoles.length > 0 ? "Club Leadership" : "Student Leader" }] : []),
     ...teamSections.map(({ team }) => ({ value: team.key.toLowerCase(), label: team.short })),
   ];
 
@@ -95,6 +102,17 @@ export function TeamSections({ members }: { members: TeamMember[] }) {
                 title="Leading AWS SBG at SJBIT"
                 text="Sets the direction for the group, works with all five teams and represents SJBIT in the AWS Student Builder Group programme."
               />
+              {clubRoles.length > 0 && (
+                <div className="mt-12">
+                  <p className="label-mono mb-4">Student Co-Lead &amp; Secretary</p>
+                  <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+                    {clubRoles.map((m) => {
+                      const also = alsoOn(m);
+                      return <MemberCard key={m.id} m={m} label={also ? [tierLabels[m.tier as Tier], also] : tierLabels[m.tier as Tier]} />;
+                    })}
+                  </div>
+                </div>
+              )}
             </Panel>
           </Tabs.Content>
         )}

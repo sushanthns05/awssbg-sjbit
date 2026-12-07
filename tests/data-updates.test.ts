@@ -56,6 +56,25 @@ describe("one-time data updates", () => {
     expect(team.find((m) => m.name === "Sumedh")?.linkedin).toBeNull();
   });
 
+  it("adds the Student Co-Lead and Secretary, keeping them on the Technical Team", async () => {
+    const base = { photo: null, github: null, email: null, vacant: false };
+    await store().createTeamMember({ ...base, name: "Kaustubh G", team: "LEADERSHIP", tier: "LEADER", title: "Leader", linkedin: null, order: 0 });
+    await store().createTeamMember({ ...base, name: "Sushanth N S", team: "TECHNICAL", tier: "CO_LEAD", title: "Co-Lead", linkedin: "https://www.linkedin.com/in/from-admin", order: 1 });
+    await store().createTeamMember({ ...base, name: "Rohan K", team: "TECHNICAL", tier: "MEMBER", title: "Member", linkedin: null, order: 6 });
+    await applyDataUpdates();
+    await applyDataUpdates(); // a second deploy changes nothing
+    const team = await store().listTeam();
+    const lead = team.filter((m) => m.team === "LEADERSHIP").sort((a, b) => a.order - b.order);
+    expect(lead.map((m) => [m.name, m.tier, m.title])).toEqual([
+      ["Kaustubh G", "LEADER", "Leader"],
+      ["Sushanth N S", "STUDENT_CO_LEAD", "Student Co-Lead, AWS SBG SJBIT"],
+      ["Rohan K", "SECRETARY", "Secretary, AWS SBG SJBIT"],
+    ]);
+    expect(lead[1]?.linkedin).toBe("https://www.linkedin.com/in/from-admin");
+    expect(lead[2]?.linkedin).toBe("https://www.linkedin.com/in/rohan-k-4088053b8");
+    expect(team.filter((m) => m.team === "TECHNICAL").map((m) => m.name).sort()).toEqual(["Rohan K", "Sushanth N S"]);
+  });
+
   it("runs each update only once, so later admin changes stick", async () => {
     await oldSocialRoster();
     await applyDataUpdates();

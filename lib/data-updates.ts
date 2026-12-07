@@ -1,5 +1,5 @@
 import { store, type TeamMember } from "@/lib/data";
-import { linkedinProfiles, memberTitle } from "@/content/team";
+import { linkedinProfiles, memberTitle, type Tier } from "@/content/team";
 import { setVolunteeringOpen } from "@/lib/services/volunteers";
 
 /**
@@ -78,7 +78,36 @@ export const dataUpdates: DataUpdate[] = [
       }
     },
   },
+  {
+    // Final roster (7 Dec 2026): Student Co-Lead and Secretary, shown under the Student Leader.
+    // They stay in the Technical Team too, so these are extra cards, not moves.
+    id: "2026-12-07-club-leadership",
+    async run() {
+      await addClubRole("STUDENT_CO_LEAD", "Sushanth N S", 1);
+      await addClubRole("SECRETARY", "Rohan K", 2);
+    },
+  },
 ];
+
+async function addClubRole(tier: Tier, name: string, order: number) {
+  const db = store();
+  const all = await db.listTeam();
+  if (all.some((m) => m.team === "LEADERSHIP" && m.tier === tier)) return;
+  const key = (s: string) => s.toLowerCase().replace(/[^a-z]/g, "");
+  const same = all.find((m) => key(m.name) === key(name));
+  await db.createTeamMember({
+    name: same?.name ?? name,
+    team: "LEADERSHIP",
+    tier,
+    title: memberTitle("LEADERSHIP", tier),
+    photo: same?.photo ?? null,
+    linkedin: same?.linkedin ?? linkedinProfiles[name] ?? null,
+    github: same?.github ?? null,
+    email: null,
+    vacant: false,
+    order,
+  });
+}
 
 async function renameMember(from: string, to: string) {
   const db = store();

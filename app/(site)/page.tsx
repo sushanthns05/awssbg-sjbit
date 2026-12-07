@@ -37,7 +37,8 @@ export default async function HomePage() {
   const speakers = speakersFor(snapshot, event?.id);
   const faqs = faqsFor(snapshot).slice(0, 6);
   const team = snapshot.team;
-  const members = team.filter((m) => !m.vacant).length;
+  // People, not cards: club leadership roles are held by members who are also on a team.
+  const members = new Set(team.filter((m) => !m.vacant).map((m) => m.name.trim().toLowerCase())).size;
   const eventsCount = snapshot.events.length;
   const projects = snapshot.projects.filter((p) => p.featured).slice(0, 3);
   const projectCount = snapshot.projects.filter((p) => !p.placeholder).length;
