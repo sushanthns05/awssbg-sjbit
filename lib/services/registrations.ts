@@ -19,7 +19,6 @@ import {
   deleteRegistration,
   findByTicketToken,
   findRegistration,
-  listAllForEvent,
   listByStatus,
   updateRegistrationFields,
   type RegistrationWithEvent,
