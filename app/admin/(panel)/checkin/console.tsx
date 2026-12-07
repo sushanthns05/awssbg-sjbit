@@ -21,7 +21,10 @@ const SAME_TICKET_MS = 4000;
 /** After a network failure, retry a ticket still in view this soon. */
 const RETRY_MS = 2500;
 
-export function CheckInConsole({ eventId }: { eventId: string }) {
+/** People waiting at the venue who can be let into a free seat (see ADMITTABLE in lib/services/registrations). */
+const ADMITTABLE = new Set(["WAITLISTED", "OFFERED", "EXPIRED", "NO_SHOW"]);
+
+export function CheckInConsole({ eventId, freeSeats }: { eventId: string; freeSeats: number }) {
   const router = useRouter();
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -38,7 +41,7 @@ export function CheckInConsole({ eventId }: { eventId: string }) {
   const [hits, setHits] = useState<Hit[]>([]);
 
   const submit = useCallback(
-    async (payload: { token?: string; id?: string }): Promise<Outcome> => {
+    async (payload: { token?: string; id?: string; admit?: boolean }): Promise<Outcome> => {
       if (busyRef.current) return "failed";
       busyRef.current = true;
       setBusy(true);
@@ -197,7 +200,7 @@ export function CheckInConsole({ eventId }: { eventId: string }) {
                 <span className="text-3xl font-bold">{result.ok ? "ALLOW ENTRY" : "DO NOT ADMIT"}</span>
               </div>
               {"name" in result && result.name && <p className="mt-4 text-2xl font-semibold">{result.name}</p>}
-              {result.ok ? <p className="mt-1 text-white/90">{result.college} · {result.code}</p> : <p className="mt-2 text-lg text-white/95">{result.reason}</p>}
+              {result.ok ? <p className="mt-1 text-white/90">{result.college} · {result.code}{result.admitted ? " · admitted from the waitlist" : ""}</p> : <p className="mt-2 text-lg text-white/95">{result.reason}</p>}
               <p className="mt-4 text-xs text-white/75">Tap to clear</p>
             </button>
           )}
@@ -214,7 +217,19 @@ export function CheckInConsole({ eventId }: { eventId: string }) {
                   <p className="truncate text-xs text-muted">{h.applicationCode} · {h.collegeName}</p>
                   <Badge tone={statusMeta[h.status as Status]?.tone ?? "neutral"} className="mt-1">{statusMeta[h.status as Status]?.label ?? h.status}</Badge>
                 </div>
-                <Button size="sm" variant={h.status === "CONFIRMED" ? "success" : "secondary"} disabled={busy} onClick={() => submit({ id: h.id })}>Check in</Button>
+                {ADMITTABLE.has(h.status) ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={busy || freeSeats === 0}
+                    title={freeSeats === 0 ? "No free seats right now" : undefined}
+                    onClick={() => window.confirm(`Admit ${h.fullName} into a free seat? They are not confirmed; this uses one of the ${freeSeats} free seat(s).`) && submit({ id: h.id, admit: true })}
+                  >
+                    Admit (free seat)
+                  </Button>
+                ) : (
+                  <Button size="sm" variant={h.status === "CONFIRMED" ? "success" : "secondary"} disabled={busy} onClick={() => submit({ id: h.id })}>Check in</Button>
+                )}
               </li>
             ))}
             {q.trim().length >= 2 && hits.length === 0 && <li className="py-3 text-sm text-muted">No matches.</li>}

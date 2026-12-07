@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
-import { LayoutDashboard, CalendarCog, Users, FileUp, ScanLine, Download, Inbox, UserRound, FolderGit2, ScrollText, KeyRound, LogOut, ExternalLink, ListOrdered, Mic, HelpCircle, HandHeart, Settings, Mail, Route } from "lucide-react";
+import { LayoutDashboard, CalendarCog, Users, FileUp, ScanLine, Download, Inbox, UserRound, FolderGit2, ScrollText, KeyRound, LogOut, ExternalLink, ListOrdered, Mic, HelpCircle, HandHeart, Settings, Mail, Route, Hourglass } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const items = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard, superOnly: false },
   { href: "/admin/registrations", label: "Applications", icon: Users, superOnly: false },
   { href: "/admin/checkin", label: "Check-in", icon: ScanLine, superOnly: false },
+  { href: "/admin/waitlist", label: "Waitlist", icon: Hourglass, superOnly: true },
   { href: "/admin/events", label: "Events & seats", icon: CalendarCog, superOnly: true },
   { href: "/admin/planned-events", label: "Planned events", icon: Route, superOnly: true },
   { href: "/admin/agenda", label: "Agenda", icon: ListOrdered, superOnly: true },

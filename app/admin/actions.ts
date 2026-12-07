@@ -27,6 +27,7 @@ import {
   setRegistrationOpen,
   updateEventSettings,
 } from "@/lib/services/registrations";
+import { cancelOffer, extendOffer, fillOpenSeats, offerSeatTo, processWaitlist, requeue } from "@/lib/services/waitlist";
 import { CsvMeetupVerifier, type VerificationReport } from "@/lib/meetup/verifier";
 import { reconcileSeatCounters } from "@/lib/repo/registrations";
 import * as content from "@/lib/repo/content";
@@ -162,6 +163,52 @@ export async function reconcileSeatsAction(eventId: string) {
   }, "Seat counters recalculated");
 }
 
+/* ----------------------------- Smart waitlist ----------------------------- */
+
+const idSchema = z.string().min(1).max(64);
+
+export async function offerSeatAction(id: string) {
+  return run(async () => {
+    const admin = await requireAdmin("SUPERADMIN");
+    return offerSeatTo(idSchema.parse(id), admin.email);
+  }, (r) => `Seat offered to ${r.fullName} (emailed a claim link)`);
+}
+
+export async function fillSeatsAction(eventId: string) {
+  return run(async () => {
+    const admin = await requireAdmin("SUPERADMIN");
+    return fillOpenSeats(idSchema.parse(eventId), admin.email, { manual: true });
+  }, (r) => (r.offered.length ? `Offered ${r.offered.length} seat(s): ${r.offered.join(", ")}` : r.full ? "No free seats to offer" : "Nobody to offer a seat to (or too close to the start)"));
+}
+
+export async function extendOfferAction(id: string, minutes: number) {
+  return run(async () => {
+    const admin = await requireAdmin("SUPERADMIN");
+    return extendOffer(idSchema.parse(id), z.number().int().min(5).max(24 * 60).parse(minutes), admin.email);
+  }, (until) => `Offer extended until ${until.toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })} IST`);
+}
+
+export async function cancelOfferAction(id: string) {
+  return run(async () => {
+    const admin = await requireAdmin("SUPERADMIN");
+    await cancelOffer(idSchema.parse(id), admin.email);
+  }, "Offer withdrawn; the seat goes to the next person if auto-promote is on");
+}
+
+export async function requeueAction(id: string) {
+  return run(async () => {
+    const admin = await requireAdmin("SUPERADMIN");
+    await requeue(idSchema.parse(id), admin.email);
+  }, "Back on the waitlist");
+}
+
+export async function runWaitlistJobAction() {
+  return run(async () => {
+    await requireAdmin("SUPERADMIN");
+    return processWaitlist();
+  }, (r) => `Expired ${r.expired} offer(s), sent ${r.reminded} reminder(s), released ${r.noShows} no-show(s), offered ${r.offered} seat(s)`);
+}
+
 /* --------------------------------- Events -------------------------------- */
 
 export async function eventSettingsAction(eventId: string, fd: FormData) {
@@ -177,6 +224,11 @@ export async function eventSettingsAction(eventId: string, fd: FormData) {
       waitlistEnabled: bool(fd, "waitlistEnabled"),
       meetupConfirmHours: optInt(fd, "meetupConfirmHours"),
       reminderHours: str(fd, "reminderHours") || 48,
+      autoPromote: bool(fd, "autoPromote"),
+      claimWindowMinutes: str(fd, "claimWindowMinutes") || 120,
+      selfRelease: bool(fd, "selfRelease"),
+      noShowRelease: bool(fd, "noShowRelease"),
+      noShowReleaseAt: fromIstInputValue(str(fd, "noShowReleaseAt")),
       overrideCapacity: bool(fd, "overrideCapacity"),
     });
     await updateEventSettings(eventId, s, admin.email);

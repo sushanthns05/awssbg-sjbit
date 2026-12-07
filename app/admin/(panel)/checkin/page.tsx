@@ -1,6 +1,7 @@
 import { requireAdminPage } from "@/lib/auth";
 import { resolveAdminEvent } from "@/lib/admin-event";
 import { listAllForEvent } from "@/lib/repo/registrations";
+import { seatsLeft } from "@/lib/domain/event";
 import { AdminHeader } from "@/components/admin/ui";
 import { EventPicker } from "@/components/admin/event-picker";
 import { CheckInConsole } from "./console";
@@ -14,10 +15,10 @@ export default async function CheckInPage({ searchParams }: { searchParams: Prom
   const confirmed = regs.length - checkedIn;
   return (
     <>
-      <AdminHeader title="Check-in" description={`${event.title} · ${checkedIn} checked in · ${confirmed} confirmed still to arrive`}>
+      <AdminHeader title="Check-in" description={`${event.title} · ${checkedIn} checked in · ${confirmed} confirmed still to arrive · ${seatsLeft(event)} free seat${seatsLeft(event) === 1 ? "" : "s"}`}>
         <EventPicker events={events} value={event.id} />
       </AdminHeader>
-      <CheckInConsole eventId={event.id} />
+      <CheckInConsole eventId={event.id} freeSeats={seatsLeft(event)} />
     </>
   );
 }

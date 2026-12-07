@@ -49,7 +49,7 @@ export default async function Overview({ searchParams }: { searchParams: Promise
         <Stat label="Seats" value={`${event.seatsTaken}/${event.capacity}`} sub={`${seatsLeft(event)} remaining`} tone="brand" />
         <Stat label="Approved (not RSVP'd)" value={n("APPROVED")} sub="Need Meetup RSVP" tone="warn" />
         <Stat label="Confirmed" value={n("CONFIRMED") + n("CHECKED_IN")} sub={`${n("CHECKED_IN")} checked in`} tone="success" />
-        <Stat label="Waitlist" value={n("WAITLISTED")} />
+        <Stat label="Waitlist" value={n("WAITLISTED")} sub={n("OFFERED") ? `${n("OFFERED")} seat offer(s) open` : undefined} />
         <Stat label="Checked in" value={n("CHECKED_IN")} />
         <Stat label="Rejected / cancelled" value={n("REJECTED") + n("CANCELLED")} />
         <Stat label="No-shows" value={n("NO_SHOW")} />

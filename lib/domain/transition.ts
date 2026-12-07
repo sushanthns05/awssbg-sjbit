@@ -79,6 +79,7 @@ export function planTransition(reg: Registration, to: Status, actor: string, opt
   if (to === "CONFIRMED") {
     Object.assign(patch, {
       confirmedAt: now,
+      approvedAt: reg.approvedAt ?? now, // a claimed offer skips APPROVED
       ticketToken: reg.ticketToken ?? newToken(),
       meetupVerifiedAt: reg.meetupVerifiedAt ?? now,
       meetupVerifiedBy: reg.meetupVerifiedBy ?? actor,
