@@ -122,7 +122,8 @@ export const members: SeedMember[] = [
     email: "Kaustubh9306@gmail.com",
   },
   // Club leadership (final roster, 7 Dec 2026). Both are also in the Technical Team below.
-  m("LEADERSHIP", "STUDENT_CO_LEAD", "Sushanth N S"),
+  // Email shown on this card only, not on his Technical Team card.
+  { ...m("LEADERSHIP", "STUDENT_CO_LEAD", "Sushanth N S"), email: "sushanthns05@gmail.com" },
   m("LEADERSHIP", "SECRETARY", "Rohan K"),
 
   m("TECHNICAL", "LEAD", "Sagar S"),

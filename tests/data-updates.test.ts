@@ -73,6 +73,9 @@ describe("one-time data updates", () => {
     expect(lead[1]?.linkedin).toBe("https://www.linkedin.com/in/from-admin");
     expect(lead[2]?.linkedin).toBe("https://www.linkedin.com/in/rohan-k-4088053b8");
     expect(team.filter((m) => m.team === "TECHNICAL").map((m) => m.name).sort()).toEqual(["Rohan K", "Sushanth N S"]);
+    // His email is on the Student Co-Lead card only.
+    expect(lead[1]?.email).toBe("sushanthns05@gmail.com");
+    expect(team.find((m) => m.team === "TECHNICAL" && m.name === "Sushanth N S")?.email).toBeNull();
   });
 
   it("runs each update only once, so later admin changes stick", async () => {
