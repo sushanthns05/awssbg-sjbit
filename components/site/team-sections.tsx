@@ -24,13 +24,6 @@ const advisorCard = {
 
 type Section = { value: string; label: string };
 
-/** What each club role does, in short (from the final roster). */
-const CLUB_ROLE_TEXT: Record<string, string> = {
-  STUDENT_CO_LEAD:
-    "Backs up the Student Leader and runs meetings when they're away, coordinates the team leads and tracks progress, co-plans events and looks after member onboarding.",
-  SECRETARY:
-    "Schedules meetings and keeps the minutes, attendance and club records, and prepares official letters, permissions and event reports for the college.",
-};
 
 export function TeamSections({ members }: { members: TeamMember[] }) {
   const leaders = members.filter((m) => m.tier === "LEADER");
@@ -107,8 +100,6 @@ export function TeamSections({ members }: { members: TeamMember[] }) {
                 card={leaders.map((m) => (
                   <MemberCard key={m.id} m={m} size="lg" label={m.title} />
                 ))}
-                title="Leading AWS SBG at SJBIT"
-                text="Sets the direction for the group, works with all five teams and represents SJBIT in the AWS Student Builder Group programme."
               />
               {clubRoles.map((m) => {
                 const also = alsoOn(m);
@@ -118,8 +109,6 @@ export function TeamSections({ members }: { members: TeamMember[] }) {
                     <Feature
                       eyebrow={role}
                       card={<MemberCard m={m} size="lg" label={also ? [role, also] : role} />}
-                      title={`${role}, AWS SBG SJBIT`}
-                      text={`${CLUB_ROLE_TEXT[m.tier] ?? ""}${also ? ` Also ${also.replace(/^Member,/, "a member of the").replace(/^Co-Lead,/, "Co-Lead of the").replace(/^Lead,/, "Lead of the")}.` : ""}`}
                     />
                   </div>
                 );
@@ -173,17 +162,22 @@ function Panel({ children }: { children: React.ReactNode }) {
   );
 }
 
-function Feature({ eyebrow, card, title, text }: { eyebrow: string; card: React.ReactNode; title: string; text: string }) {
+/** Section label, a large card and, optionally, a heading and text beside it. */
+function Feature({ eyebrow, card, title, text }: { eyebrow: string; card: React.ReactNode; title?: string; text?: string }) {
   return (
     <>
       <p className="label-mono mb-6 !text-accent">{eyebrow}</p>
-      <div className="grid gap-6 sm:grid-cols-[minmax(0,320px)_1fr] sm:items-center">
-        {card}
-        <div className="max-w-md">
-          <h2 className="text-3xl font-semibold">{title}</h2>
-          <p className="mt-3 text-muted">{text}</p>
+      {title || text ? (
+        <div className="grid gap-6 sm:grid-cols-[minmax(0,320px)_1fr] sm:items-center">
+          {card}
+          <div className="max-w-md">
+            {title && <h2 className="text-3xl font-semibold">{title}</h2>}
+            {text && <p className="mt-3 text-muted">{text}</p>}
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="max-w-[320px]">{card}</div>
+      )}
     </>
   );
 }
