@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import jsQR from "jsqr";
-import { Camera, CameraOff, CheckCircle2, Loader2, Search, XCircle } from "lucide-react";
+import Link from "next/link";
+import { AlertTriangle, Camera, CameraOff, CheckCircle2, Loader2, Search, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { statusMeta, type Status } from "@/lib/domain/status";
@@ -11,6 +12,14 @@ import type { CheckInResult } from "@/lib/services/registrations";
 
 type Hit = { id: string; fullName: string; applicationCode: string; collegeName: string; status: string };
 type Detector = { detect: (src: CanvasImageSource) => Promise<{ rawValue: string }[]> };
+/** A check-in answer from the server, or "we couldn't ask" (network, expired login): never a verdict on the attendee. */
+type Shown = CheckInResult | { ok: false; problem: true; reason: string; signIn?: boolean };
+type Outcome = "answered" | "failed";
+
+/** How long a ticket must be out of view before the scanner reads it again. */
+const SAME_TICKET_MS = 4000;
+/** After a network failure, retry a ticket still in view this soon. */
+const RETRY_MS = 2500;
 
 export function CheckInConsole({ eventId }: { eventId: string }) {
   const router = useRouter();
@@ -18,25 +27,46 @@ export function CheckInConsole({ eventId }: { eventId: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const busyRef = useRef(false);
-  const lastRef = useRef<{ v: string; t: number }>({ v: "", t: 0 });
+  // The last ticket read. While `hold` is set, every sighting pushes `until` forward, so a ticket held
+  // in front of the camera is checked in once and never re-sent (which would flip ALLOW ENTRY to "Already checked in").
+  const lastRef = useRef<{ v: string; until: number; hold: boolean }>({ v: "", until: 0, hold: false });
   const [camera, setCamera] = useState(false);
   const [camError, setCamError] = useState<string | null>(null);
-  const [result, setResult] = useState<CheckInResult | null>(null);
+  const [result, setResult] = useState<Shown | null>(null);
   const [busy, setBusy] = useState(false);
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<Hit[]>([]);
 
   const submit = useCallback(
-    async (payload: { token?: string; id?: string }) => {
-      if (busyRef.current) return;
+    async (payload: { token?: string; id?: string }): Promise<Outcome> => {
+      if (busyRef.current) return "failed";
       busyRef.current = true;
       setBusy(true);
       try {
-        const res = await fetch("/api/admin/checkin", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ eventId, ...payload }) });
-        const body = await res.json();
-        setResult(res.ok ? body : { ok: false, reason: body.error ?? "Check-in failed" });
-        if (navigator.vibrate) navigator.vibrate(res.ok && body.ok ? 80 : [60, 60, 60]);
+        let res: Response;
+        let body: { ok?: boolean; error?: string; code?: string } & Record<string, unknown>;
+        try {
+          res = await fetch("/api/admin/checkin", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ eventId, ...payload }) });
+          body = await res.json();
+        } catch {
+          setResult({ ok: false, problem: true, reason: "No connection to the server, so this ticket was not checked. Check the internet and scan again." });
+          navigator.vibrate?.([200]);
+          return "failed";
+        }
+        if (res.ok) {
+          setResult(body as CheckInResult);
+        } else if (res.status === 400) {
+          setResult({ ok: false, reason: "This QR code is not an event ticket." });
+        } else if (res.status === 401 || res.status === 403) {
+          setResult({ ok: false, problem: true, signIn: true, reason: "Your admin login has expired, so this ticket was not checked. Sign in again, then scan it again." });
+          return "failed";
+        } else {
+          setResult({ ok: false, problem: true, reason: `${body.error ?? "The server could not check this ticket."} Scan it again in a moment.` });
+          return "failed";
+        }
+        navigator.vibrate?.(res.ok && body.ok ? 80 : [60, 60, 60]);
         router.refresh();
+        return "answered";
       } finally {
         busyRef.current = false;
         setBusy(false);
@@ -68,25 +98,33 @@ export function CheckInConsole({ eventId }: { eventId: string }) {
         await v.play();
         const scan = async () => {
           if (cancelled) return;
-          if (v.readyState >= 2 && !busyRef.current) {
-            let value: string | null = null;
-            if (detector) {
-              value = (await detector.detect(v).catch(() => []))[0]?.rawValue ?? null;
-            } else {
-              const c = canvasRef.current!;
-              c.width = v.videoWidth;
-              c.height = v.videoHeight;
-              const ctx = c.getContext("2d", { willReadFrequently: true })!;
-              ctx.drawImage(v, 0, 0);
-              value = jsQR(ctx.getImageData(0, 0, c.width, c.height).data, c.width, c.height)?.data ?? null;
+          try {
+            if (v.readyState >= 2 && !busyRef.current) {
+              let value: string | null = null;
+              if (detector) {
+                value = (await detector.detect(v).catch(() => []))[0]?.rawValue ?? null;
+              } else {
+                const c = canvasRef.current!;
+                c.width = v.videoWidth;
+                c.height = v.videoHeight;
+                const ctx = c.getContext("2d", { willReadFrequently: true })!;
+                ctx.drawImage(v, 0, 0);
+                value = jsQR(ctx.getImageData(0, 0, c.width, c.height).data, c.width, c.height)?.data ?? null;
+              }
+              const last = lastRef.current;
+              if (value && value === last.v && Date.now() < last.until) {
+                if (last.hold) last.until = Date.now() + SAME_TICKET_MS;
+              } else if (value) {
+                lastRef.current = { v: value, until: Infinity, hold: true };
+                const outcome = await submit({ token: value });
+                lastRef.current =
+                  outcome === "answered" ? { v: value, until: Date.now() + SAME_TICKET_MS, hold: true } : { v: value, until: Date.now() + RETRY_MS, hold: false };
+              }
             }
-            const now = Date.now();
-            if (value && !(value === lastRef.current.v && now - lastRef.current.t < 4000)) {
-              lastRef.current = { v: value, t: now };
-              await submit({ token: value });
-            }
+          } catch {
+            /* a bad frame must never stop the scanner */
           }
-          raf = requestAnimationFrame(scan);
+          if (!cancelled) raf = requestAnimationFrame(scan);
         };
         scan();
       } catch {
@@ -136,7 +174,23 @@ export function CheckInConsole({ eventId }: { eventId: string }) {
       <div className="space-y-4">
         <div aria-live="assertive" className="fixed inset-x-3 bottom-3 z-50 lg:static">
           {busy && !result && <div className="glass grid h-48 place-items-center"><Loader2 className="h-8 w-8 animate-spin" /></div>}
-          {result && (
+          {result && "problem" in result && (
+            <div className="w-full rounded-3xl bg-amber-500 p-8 text-left text-black shadow-xl">
+              <div className="flex items-center gap-3">
+                <AlertTriangle className="h-12 w-12" />
+                <span className="text-3xl font-bold">NOT CHECKED</span>
+              </div>
+              <p className="mt-2 text-lg">{result.reason}</p>
+              <p className="mt-1 text-sm">This is not a problem with the attendee&apos;s ticket.</p>
+              <div className="mt-4 flex flex-wrap gap-3">
+                {result.signIn && (
+                  <Link href="/admin/login" target="_blank" className="rounded-full bg-black px-4 py-2 text-sm font-semibold text-white">Sign in again (new tab)</Link>
+                )}
+                <button type="button" onClick={() => setResult(null)} className="rounded-full border border-black/40 px-4 py-2 text-sm font-semibold">Clear</button>
+              </div>
+            </div>
+          )}
+          {result && !("problem" in result) && (
             <button type="button" onClick={() => setResult(null)} className={`w-full rounded-3xl p-8 text-left text-white shadow-xl transition ${result.ok ? "bg-emerald-600" : "bg-red-600"}`}>
               <div className="flex items-center gap-3">
                 {result.ok ? <CheckCircle2 className="h-12 w-12" /> : <XCircle className="h-12 w-12" />}
