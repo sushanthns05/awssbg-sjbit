@@ -39,6 +39,8 @@ export type TransitionOpts = {
   onlyIfOfferExpired?: boolean;
   /** The attendee released the seat themselves. */
   released?: boolean;
+  /** Clock for timestamps and deadline checks (tests); defaults to now. */
+  now?: Date;
 };
 
 /** Statuses that end a held seat: the QR ticket stops being valid. */
@@ -48,7 +50,7 @@ const TICKET_REVOKED: ReadonlySet<Status> = new Set<Status>(["CANCELLED", "NO_SH
  * Pure part of a status change, shared by every store: validates the move and works out the
  * seat delta and timestamp/ticket fields. Stores apply it atomically.
  */
-export function planTransition(reg: Registration, to: Status, actor: string, opts: TransitionOpts = {}, now = new Date()): TransitionPlan {
+export function planTransition(reg: Registration, to: Status, actor: string, opts: TransitionOpts = {}, now = opts.now ?? new Date()): TransitionPlan {
   const from = reg.status as Status;
   if (opts.claimNonce !== undefined) {
     if (from !== "OFFERED" || !reg.offerNonce || reg.offerNonce !== opts.claimNonce) {

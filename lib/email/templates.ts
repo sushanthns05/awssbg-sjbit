@@ -1,10 +1,23 @@
 import type { Event, Registration } from "@prisma/client";
-import { formatEventWindow } from "@/lib/format";
+import { formatDateTime, formatEventWindow } from "@/lib/format";
+import { claimToken } from "@/lib/domain/claim-token";
 import { absoluteApiUrl, siteUrl } from "@/lib/utils";
 import { site } from "@/content/site";
 import type { Mail } from "./send";
 
-export type EmailKind = "received" | "waitlisted" | "promoted" | "approved" | "confirmed" | "rejected" | "reminder" | "expired";
+export type EmailKind =
+  | "received"
+  | "waitlisted"
+  | "promoted"
+  | "approved"
+  | "confirmed"
+  | "rejected"
+  | "reminder"
+  | "expired"
+  | "offered"
+  | "offer_expiring"
+  | "offer_expired"
+  | "released";
 
 const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -13,6 +26,12 @@ type R = Registration & { event: Event };
 
 function statusLink(r: R) {
   return siteUrl(`/events/${r.event.slug}/status?t=${encodeURIComponent(r.statusToken)}`);
+}
+
+/** Status page with the signed claim link for a live offer (the page shows the countdown and the Claim button). */
+export function claimLink(r: R) {
+  if (!r.offerNonce) return statusLink(r);
+  return `${statusLink(r)}&claim=${encodeURIComponent(claimToken(r.id, r.offerNonce))}`;
 }
 
 function meetupLink(r: R) {
@@ -136,6 +155,51 @@ export function renderEmail(kind: EmailKind, r: R): Mail {
         `Hi ${name}, we couldn't verify a Meetup RSVP in time, so the seat held for you was released to the waitlist. If you think this is a mistake, reply to this email or contact the team.`,
       );
       text = `Hi ${r.fullName}, your held seat for ${e.title} was released because no Meetup RSVP was verified in time.`;
+      break;
+    case "offered":
+    case "offer_expiring": {
+      const until = r.offerExpiresAt ? `${formatDateTime(r.offerExpiresAt, e.timezone)} IST` : "soon";
+      const link = claimLink(r);
+      const rsvp = r.meetupVerifiedAt
+        ? "Your Meetup RSVP is already verified, so claiming confirms you straight away and your QR ticket arrives by email."
+        : "After claiming, RSVP on Meetup (it's still required) — you're confirmed once we verify it.";
+      if (kind === "offered") {
+        subject = `A seat opened up — claim it by ${until}: ${e.title}`;
+        title = "A seat opened up for you";
+        body =
+          p(`Hi ${name}, a seat for <strong>${esc(e.title)}</strong> just opened up and it's being held for you.`) +
+          banner(`Claim it by ${esc(until)}. If it isn't claimed by then, it goes to the next person on the waitlist.`) +
+          btn(link, "Claim my seat") +
+          p(esc(rsvp)) +
+          details;
+        text = `Hi ${r.fullName}, a seat opened up for ${e.title}. Claim it by ${until} or it goes to the next person: ${link}. ${rsvp}`;
+      } else {
+        subject = `30 minutes left to claim your seat: ${e.title}`;
+        title = "Your offered seat is about to expire";
+        body =
+          p(`Hi ${name}, the seat held for you at <strong>${esc(e.title)}</strong> is still unclaimed.`) +
+          banner(`It expires at ${esc(until)}.`) +
+          btn(link, "Claim my seat") +
+          p(esc(rsvp));
+        text = `Hi ${r.fullName}, your offered seat for ${e.title} expires at ${until}. Claim it now: ${link}`;
+      }
+      break;
+    }
+    case "offer_expired":
+      subject = `Your seat offer expired: ${e.title}`;
+      title = "Your seat offer expired";
+      body = p(
+        `Hi ${name}, the seat we held for you at <strong>${esc(e.title)}</strong> wasn't claimed in time, so it has gone to the next person on the waitlist. If this was a mistake, reply to this email and we'll see what we can do.`,
+      );
+      text = `Hi ${r.fullName}, your seat offer for ${e.title} expired and was passed to the next person on the waitlist.`;
+      break;
+    case "released":
+      subject = `You released your seat: ${e.title}`;
+      title = "Your seat has been released";
+      body =
+        p(`Hi ${name}, as requested, we've released your seat for <strong>${esc(e.title)}</strong>. Thanks for letting us know, it goes to someone on the waitlist.`) +
+        p("Your QR ticket no longer works. If you released it by mistake, reply to this email and the team will help if seats allow.");
+      text = `Hi ${r.fullName}, your seat for ${e.title} has been released and your QR ticket no longer works. Thanks for letting us know.`;
       break;
   }
 

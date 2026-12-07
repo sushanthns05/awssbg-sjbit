@@ -4,7 +4,7 @@ import { store } from "@/lib/data";
 import { AppError } from "@/lib/errors";
 import { newApplicationCode, newToken } from "@/lib/domain/ids";
 import { registrationState, seatsLeftFor, type SeatCategory } from "@/lib/domain/event";
-import { statusMeta, type Status } from "@/lib/domain/status";
+import { seatDelta, statusMeta, type Status } from "@/lib/domain/status";
 import { SJBIT_NAME, type RegistrationData } from "@/lib/validation";
 import { renderEmail, type EmailKind } from "@/lib/email/templates";
 import { queueEmail } from "@/lib/email/outbox";
@@ -12,6 +12,7 @@ import { buildIcs } from "@/lib/ics";
 import { siteUrl } from "@/lib/utils";
 import { audit } from "@/lib/repo/audit";
 import { getEventById, getEventBySlug } from "@/lib/repo/events";
+import { offerSeatTo, seatFreed, waitlistQueue } from "@/lib/services/waitlist";
 import {
   applyTransition,
   createRegistration,
@@ -39,7 +40,7 @@ const EMAIL_FOR_STATUS: Partial<Record<Status, EmailKind>> = {
  * last write time, so a retried request never sends the same email twice, while a later, real
  * change (say rejected → reviewed again → approved) still gets its own email.
  */
-async function notify(kind: EmailKind | undefined, reg: RegistrationWithEvent, dedupeKey?: string) {
+export async function notify(kind: EmailKind | undefined, reg: RegistrationWithEvent, dedupeKey?: string) {
   if (!kind) return;
   const mail = renderEmail(kind, reg);
   if (kind === "confirmed") {
@@ -123,8 +124,12 @@ export async function submitApplication(slug: string, data: RegistrationData, no
 /* ------------------------------------------------------------------ */
 
 export async function changeStatus(id: string, to: Status, actor: string, reason?: string) {
+  // An offer needs a claim window and its own email: handled by the waitlist service.
+  if (to === "OFFERED") return offerSeatTo(id, actor);
   const { before, reg } = await applyTransition(id, to, actor, { reason });
   await audit(actor, `registration.status.${to}`, "Registration", id, { from: before, to, reason });
+  // A seat came free (rejection, cancellation, no-show, withdrawn offer...): offer it on if the event auto-promotes.
+  if (seatDelta(before, to) === -1) await seatFreed(reg.eventId);
 
   // An applicant who already RSVP'd on Meetup before approval is confirmed straight away.
   if (to === "APPROVED" && before !== "CONFIRMED" && reg.meetupVerifiedAt) {
@@ -142,28 +147,18 @@ export async function changeStatus(id: string, to: Status, actor: string, reason
 /* Waitlist                                                            */
 /* ------------------------------------------------------------------ */
 
-/** Waitlisted applications for an event, oldest first: the order seats are offered in. */
-export async function waitlistQueue(eventId: string) {
-  const rows = await listAllForEvent(eventId, ["WAITLISTED"]);
-  return rows.sort((a, b) => +a.createdAt - +b.createdAt || a.id.localeCompare(b.id));
-}
-
-/** "You are 3rd of 12 on the waitlist", or null when the application isn't waitlisted. */
-export async function waitlistPosition(reg: { id: string; eventId: string; status: string }) {
-  if (reg.status !== "WAITLISTED") return null;
-  const queue = await waitlistQueue(reg.eventId);
-  const i = queue.findIndex((r) => r.id === reg.id);
-  return i < 0 ? null : { position: i + 1, size: queue.length };
-}
+export { waitlistQueue, waitlistPosition } from "@/lib/services/waitlist";
 
 /**
  * Offers a seat to the first person on the waitlist who can take one (per-category quotas can
  * skip someone). They get the "a seat opened up" email and must still RSVP on Meetup.
  */
 export async function promoteNextFromWaitlist(eventId: string, actor: string) {
+  const event = await getEventById(eventId);
   for (const c of await waitlistQueue(eventId)) {
     try {
-      const reg = await changeStatus(c.id, "APPROVED", actor, "Promoted from the waitlist");
+      // With the smart waitlist on, the next person gets a timed offer to claim; otherwise the seat is approved directly.
+      const reg = event?.autoPromote ? await offerSeatTo(c.id, actor) : await changeStatus(c.id, "APPROVED", actor, "Promoted from the waitlist");
       await audit(actor, "registration.waitlist_promoted", "Registration", c.id);
       return { promoted: reg.fullName, full: false };
     } catch (e) {
@@ -190,7 +185,7 @@ export async function markMeetupVerified(id: string, actor: string, source = "ma
     await updateRegistrationFields(id, { meetupVerifiedAt: new Date(), meetupVerifiedBy: actor });
     return changeStatus(id, "CONFIRMED", actor, `Meetup RSVP verified (${source})`);
   }
-  if (["PENDING_REVIEW", "WAITLISTED"].includes(reg.status) && !reg.meetupVerifiedAt) {
+  if (["PENDING_REVIEW", "WAITLISTED", "OFFERED", "EXPIRED"].includes(reg.status) && !reg.meetupVerifiedAt) {
     const updated = await updateRegistrationFields(id, { meetupVerifiedAt: new Date(), meetupVerifiedBy: actor });
     await audit(actor, "registration.meetup_verified", "Registration", id, { source, status: reg.status });
     return updated;
@@ -270,6 +265,7 @@ export async function eraseRegistration(id: string, actor: string) {
   const reg = await deleteRegistration(id);
   // Only non-personal identifiers go in the audit log.
   await audit(actor, "registration.deleted", "Registration", id, { applicationCode: reg.applicationCode, status: reg.status });
+  if (seatDelta(reg.status as Status, "CANCELLED") === -1) await seatFreed(reg.eventId);
   return { name: reg.fullName, meetup: reg.meetupIdentifier, meetupVerified: !!reg.meetupVerifiedAt };
 }
 
@@ -278,10 +274,13 @@ export async function eraseRegistration(id: string, actor: string) {
 /* ------------------------------------------------------------------ */
 
 export type CheckInResult =
-  | { ok: true; name: string; code: string; college: string; at: Date }
+  | { ok: true; name: string; code: string; college: string; at: Date; admitted?: boolean }
   | { ok: false; reason: string; name?: string; code?: string; status?: string };
 
-export async function checkIn(input: { token?: string; id?: string }, eventId: string, actor: string): Promise<CheckInResult> {
+/** Statuses a volunteer may admit at the venue into a free seat (event-day waitlist and late arrivals). */
+export const ADMITTABLE: readonly Status[] = ["WAITLISTED", "OFFERED", "EXPIRED", "NO_SHOW"];
+
+export async function checkIn(input: { token?: string; id?: string; admit?: boolean }, eventId: string, actor: string): Promise<CheckInResult> {
   const reg = input.token ? await findByTicketToken(input.token) : input.id ? await findRegistration(input.id) : null;
   if (!reg) return { ok: false, reason: "Ticket not found. Check the code or search by name." };
   if (reg.eventId !== eventId) return { ok: false, reason: `This ticket is for a different event (${reg.event.title}).`, name: reg.fullName };
@@ -289,6 +288,7 @@ export async function checkIn(input: { token?: string; id?: string }, eventId: s
   if (reg.status === "CHECKED_IN") {
     return { ok: false, ...base, reason: `Already checked in at ${reg.checkedInAt?.toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" })} by ${reg.checkedInBy}.` };
   }
+  if (input.admit && input.id && ADMITTABLE.includes(reg.status as Status)) return admitAtVenue(reg.id, base, actor);
   if (reg.status !== "CONFIRMED") {
     return { ok: false, ...base, reason: `Not allowed in: status is "${statusMeta[reg.status as Status]?.label ?? reg.status}". Only Confirmed attendees may enter.` };
   }
@@ -300,6 +300,19 @@ export async function checkIn(input: { token?: string; id?: string }, eventId: s
     if (e instanceof AppError && (e.code === "CONFLICT" || e.code === "INVALID_TRANSITION")) {
       return { ok: false, ...base, reason: "Already checked in (just now, by another volunteer)." };
     }
+    throw e;
+  }
+}
+
+/** Admits someone waiting at the venue into a free seat (straight to Checked in). The store checks capacity atomically. */
+async function admitAtVenue(id: string, base: { name: string; code: string; status: string }, actor: string): Promise<CheckInResult> {
+  try {
+    const { before, reg } = await applyTransition(id, "CHECKED_IN", actor, { reason: "Admitted at the venue into a free seat" });
+    await audit(actor, "registration.status.CHECKED_IN", "Registration", id, { from: before, to: "CHECKED_IN", reason: "Admitted at the venue from the waitlist" });
+    return { ok: true, name: reg.fullName, code: reg.applicationCode, college: reg.collegeName, at: reg.checkedInAt!, admitted: true };
+  } catch (e) {
+    if (e instanceof AppError && e.code === "FULL") return { ok: false, ...base, reason: "No free seats right now. Wait until a seat frees up (for example after the no-show release)." };
+    if (e instanceof AppError && (e.code === "CONFLICT" || e.code === "INVALID_TRANSITION")) return { ok: false, ...base, reason: "Their status just changed. Search again." };
     throw e;
   }
 }
@@ -353,6 +366,8 @@ export async function updateEventSettings(eventId: string, s: EventSettings, act
     throw new AppError("CONFLICT", "Seats changed while saving. Reload and try again.");
   }
   await audit(actor, "event.settings", "Event", eventId, { before: pickSettings(event), after: data, overrideCapacity });
+  // More seats, or auto-promote just switched on: offer free seats to the waitlist.
+  await seatFreed(eventId);
 }
 
 /** The one-click open/close switch on Admin → Settings. Dates, seats and quotas are left as they are. */
@@ -372,6 +387,11 @@ function pickSettings(e: Event) {
     registrationOpen: e.registrationOpen,
     waitlistEnabled: e.waitlistEnabled,
     meetupConfirmHours: e.meetupConfirmHours,
+    autoPromote: e.autoPromote,
+    claimWindowMinutes: e.claimWindowMinutes,
+    selfRelease: e.selfRelease,
+    noShowRelease: e.noShowRelease,
+    noShowReleaseAt: e.noShowReleaseAt,
   };
 }
 
