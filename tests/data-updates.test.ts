@@ -104,6 +104,21 @@ describe("one-time data updates", () => {
     expect(await seedAgendaSkeleton(ev.id, launchAgendaSkeleton)).toBe(0);
   });
 
+  it("explains the smart waitlist in the live FAQ without overwriting an edited answer", async () => {
+    const old =
+      "When the waitlist is open, you can still apply and you'll be placed on the waitlist. If a seat opens up, we'll email you. Being on the waitlist doesn't guarantee a seat, and only Confirmed attendees can enter.";
+    const full = await store().createRecord("faqs", { question: "What if seats are full?", answer: old, category: "REGISTRATION", order: 3, published: true });
+    await applyDataUpdates();
+    const faqs = await store().listRecords("faqs");
+    expect(faqs.find((f) => f.id === full.id)!.answer).toMatch(/live place in the queue/);
+    expect(faqs.find((f) => f.question.startsWith("I can't make it"))).toMatchObject({ published: false, category: "REGISTRATION", order: 4 });
+
+    await wipe();
+    const edited = await store().createRecord("faqs", { question: "What if seats are full?", answer: "Our own wording.", category: "REGISTRATION", order: 0, published: true });
+    await applyDataUpdates();
+    expect((await store().findRecord("faqs", edited.id))!.answer).toBe("Our own wording.");
+  });
+
   it("runs each update only once, so later admin changes stick", async () => {
     await oldSocialRoster();
     await applyDataUpdates();

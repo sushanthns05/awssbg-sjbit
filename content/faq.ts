@@ -37,7 +37,13 @@ export const faqSeeds: FaqSeed[] = [
     category: "REGISTRATION",
     question: "What if seats are full?",
     answer:
-      "When the waitlist is open, you can still apply and you'll be placed on the waitlist. If a seat opens up, we'll email you. Being on the waitlist doesn't guarantee a seat, and only Confirmed attendees can enter.",
+      "When the waitlist is open, you can still apply and you'll be placed on the waitlist. Your status page shows your live place in the queue. Seats that open up are offered in the order people applied, and we email you when it's your turn. If the email asks you to claim the seat, claim it before the time shown, or it passes to the next person. You still need the Meetup RSVP to be confirmed. Being on the waitlist doesn't guarantee a seat, and only Confirmed attendees can enter.",
+  },
+  {
+    category: "REGISTRATION",
+    question: "I can't make it any more. What should I do?",
+    answer:
+      "Please give your seat back so someone on the waitlist can have it: open your status page and choose “Release my seat”, or reply to any of our emails. Your QR ticket stops working once the seat is released. On event day, seats of confirmed attendees who haven't checked in shortly after the start may be given to people waiting at the venue, so please arrive on time.",
   },
   {
     category: "EVENT",

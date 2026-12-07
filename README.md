@@ -44,7 +44,8 @@ Without `BREVO_API_KEY`, emails are printed to the terminal instead of being sen
 | `BREVO_WEBHOOK_SECRET` | Secret in the Brevo webhook URL; hard bounces and spam complaints are then never emailed again |
 | `EMAIL_DAILY_CAP` | Emails per UTC day before the rest wait for tomorrow (default 280) |
 | `EMAIL_OUTBOX` | `off` sends directly with no queue or retries (rollback switch) |
-| `CRON_SECRET` | Protects `/api/cron` (reminders and expiry) |
+| `CRON_SECRET` | Protects `/api/cron` (reminders and expiry) and `/api/cron/waitlist` (smart-waitlist job) |
+| `CLAIM_TOKEN_SECRET` | Optional. Signs waitlist claim links; defaults to a key derived from `NEXTAUTH_SECRET` |
 
 ### Creating admins
 
@@ -76,7 +77,7 @@ After the first seed, **events, team members and projects are edited from the ad
 3. **Step 2 — RSVP on Meetup.** When the RSVP is verified → `CONFIRMED`, a QR ticket is issued (status page + email) along with an `.ics` file.
 4. **At the venue** → `CHECKED_IN` via `/admin/checkin`. Only `CONFIRMED` people can be checked in, only once; the time and admin are logged.
 
-Other states: `WAITLISTED`, `REJECTED`, `CANCELLED`, `NO_SHOW`. Allowed transitions are in [`lib/domain/status.ts`](lib/domain/status.ts).
+Other states: `WAITLISTED`, `OFFERED` (a freed seat held for a waitlisted applicant to claim), `EXPIRED` (offer not claimed in time), `REJECTED`, `CANCELLED`, `NO_SHOW`. Allowed transitions are in [`lib/domain/status.ts`](lib/domain/status.ts). Every status change is written to the audit log (who, what, when).
 
 Applicants track progress at `/events/<slug>/status` with their email + application code (`SBG-XXXXXX`) or via the private link in their emails.
 
@@ -90,7 +91,28 @@ Applicants track progress at `/events/<slug>/status` with their email + applicat
 - **Meetup RSVP deadline** (hours after approval). Unconfirmed approvals then expire and the seat is freed; a reminder goes out after *Reminder after approval* hours.
 - Lowering capacity below the seats already approved is **blocked** unless you tick *Override*. Nobody loses a seat; new approvals simply stop.
 
-Seats used = `APPROVED + CONFIRMED + CHECKED_IN`. Seats are taken with a single conditional database update (`seatsTaken < capacity`) inside a transaction, so two admins can never both give away the last seat. This is covered by tests that run concurrent approvals. **Approve first N** on the applications page approves the oldest pending applications and stops when seats run out.
+Seats used = `OFFERED + APPROVED + CONFIRMED + CHECKED_IN`. Seats are taken with a single conditional database update (`seatsTaken < capacity`) inside a transaction, so two admins can never both give away the last seat. This is covered by tests that run concurrent approvals. **Approve first N** on the applications page approves the oldest pending applications and stops when seats run out.
+
+### Smart waitlist
+
+Per event, in **Admin → Events & seats → Smart waitlist** (all off by default, so an event behaves exactly as before until you switch them on):
+
+| Setting | What it does |
+| --- | --- |
+| **Auto-offer freed seats** | When a seat frees up (attendee release, rejection/cancellation/removal by an admin, capacity raised, offer expired), the first person on the waitlist becomes `OFFERED`: the seat is held for them for the **claim window** (default 120 min, never past the event start) and they get an email with a signed claim link. |
+| **"Release my seat"** | Approved/confirmed attendees get a *Can't make it? Release my seat* button on their status page (with a confirmation dialog) until the start. The QR ticket stops working immediately, the registration becomes `CANCELLED`, and the seat is offered on. |
+| **Event-day no-show release** | At the set time (blank = 15 minutes after the start), `CONFIRMED` attendees who haven't checked in become `NO_SHOW`. Their seats go to people waiting at the venue: on **Check-in**, waitlisted/offered/expired/no-show people get an **Admit (free seat)** button, which checks them in only while a seat is free. Runs once per event. |
+
+Rules:
+
+- **Order:** the waitlist is first come, first served by application time. Applicants see *You're #N on the waitlist (M waiting)* on their status page, which refreshes itself every 30 seconds.
+- **Claiming:** *Claim my seat* on the status page (countdown included). A Meetup-verified applicant becomes `CONFIRMED` and gets the QR ticket; otherwise `APPROVED`, and the usual Meetup RSVP step still applies.
+- **Expiry and cascade:** an unclaimed offer becomes `EXPIRED` (short email) and the seat is offered to the next person. 30 minutes before an offer ends, a reminder email goes out.
+- **Offers stop 10 minutes before the start.** From then on, freed seats are for people at the venue.
+- **Claim links** are `<registration>.<nonce>.<HMAC>`: they can't be forged, work once (the nonce is cleared when the offer ends), and are checked on the server inside the same transaction that changes the status. An admin can extend an offer without the emailed link going stale.
+- **Safety:** an offered seat counts as taken, and every move goes through the store's atomic transition (conditional SQL update / Firestore transaction), so simultaneous releases, claims or job runs can't exceed capacity or offer one seat twice. Tests cover this ([`tests/waitlist.test.ts`](tests/waitlist.test.ts)).
+
+**Admin → Waitlist** lists the queue in order (with *Offer seat*), live offers (*+30 min*, *+2 h*, *Cancel offer*) and expired offers (*Back on the waitlist*), plus *Offer all free seats now* and *Run waitlist job now*. With auto-offer on, *Promote next from waitlist* on Applications sends a timed offer instead of approving directly.
 
 ### Meetup visibility
 
@@ -113,7 +135,13 @@ Superadmins can permanently delete registrations: one at a time (applicant page 
 
 ### Scheduled jobs
 
-`GET /api/cron` with `Authorization: Bearer $CRON_SECRET` sends reminders and releases expired approvals. [`.github/workflows/cron.yml`](.github/workflows/cron.yml) calls it hourly. Superadmins can also run it from the dashboard (*Maintenance*).
+`GET /api/cron` with `Authorization: Bearer $CRON_SECRET` sends reminders, releases expired approvals and runs the waitlist job. [`.github/workflows/cron.yml`](.github/workflows/cron.yml) calls it hourly. Superadmins can also run it from the dashboard (*Maintenance*).
+
+`GET` or `POST /api/cron/waitlist` (same header) runs only the smart-waitlist job: expire unclaimed offers and offer the seat on, send "30 minutes left" reminders, run the event-day no-show release, then send queued emails. It is idempotent (running it twice, or twice at once, changes nothing extra), so call it **every 5 minutes**:
+
+- [`.github/workflows/waitlist-cron.yml`](.github/workflows/waitlist-cron.yml) does this with the existing `SITE_URL` and `CRON_SECRET` repository secrets. GitHub may start scheduled runs a few minutes late.
+- For tighter timing, also add a free job on [cron-job.org](https://cron-job.org): URL `https://<render-url>/api/cron/waitlist`, method POST, every 5 minutes, header `Authorization: Bearer <CRON_SECRET>`. Both can run; the job is safe to repeat.
+- Claims are always checked against the offer's deadline on the server, so a late job never lets someone claim an expired offer; it only delays passing the seat on.
 
 ## Launch Event features
 

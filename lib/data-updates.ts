@@ -4,6 +4,7 @@ import { setVolunteeringOpen } from "@/lib/services/volunteers";
 import { agendaSkeletonKey } from "@/lib/services/agenda";
 import { launchAgendaSkeleton } from "@/content/agenda";
 import { launchEvent } from "@/content/launch-event";
+import { faqSeeds } from "@/content/faq";
 
 /**
  * One-time changes to live data, run by the seed on every deploy (Render runs the seed before each build).
@@ -124,7 +125,29 @@ export const dataUpdates: DataUpdate[] = [
       }
     },
   },
+  {
+    // Smart waitlist: explain live positions and claim links in the live FAQ. Only rewrites the answer if it
+    // still has the original seeded text (an answer edited in Admin → FAQ is left alone). The new
+    // "can't make it" entry is added unpublished: publish it in Admin → FAQ once "Release my seat" is on.
+    id: "2026-12-08-smart-waitlist-faq",
+    async run() {
+      const db = store();
+      const faqs = await db.listRecords("faqs");
+      const full = faqs.find((f) => f.question === WAITLIST_FAQ_QUESTION);
+      if (full && full.answer === WAITLIST_FAQ_OLD_ANSWER) await db.updateRecord("faqs", full.id, { answer: seededAnswer(WAITLIST_FAQ_QUESTION) });
+      if (!faqs.some((f) => f.question === RELEASE_FAQ_QUESTION)) {
+        const order = Math.max(0, ...faqs.filter((f) => f.category === "REGISTRATION").map((f) => f.order)) + 1;
+        await db.createRecord("faqs", { question: RELEASE_FAQ_QUESTION, answer: seededAnswer(RELEASE_FAQ_QUESTION), category: "REGISTRATION", order, published: false });
+      }
+    },
+  },
 ];
+
+const WAITLIST_FAQ_QUESTION = "What if seats are full?";
+const WAITLIST_FAQ_OLD_ANSWER =
+  "When the waitlist is open, you can still apply and you'll be placed on the waitlist. If a seat opens up, we'll email you. Being on the waitlist doesn't guarantee a seat, and only Confirmed attendees can enter.";
+const RELEASE_FAQ_QUESTION = "I can't make it any more. What should I do?";
+const seededAnswer = (question: string) => faqSeeds.find((f) => f.question === question)!.answer;
 
 async function addClubRole(tier: Tier, name: string, order: number) {
   const db = store();
