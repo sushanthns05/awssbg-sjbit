@@ -5,7 +5,8 @@ import { registrationState, venueLine } from "@/lib/domain/event";
 import { assertRateLimit, errorResponse, preflight, withCors } from "@/lib/http";
 import { site } from "@/content/site";
 import type { StatusView } from "@/lib/domain/status-view";
-import { waitlistPosition } from "@/lib/services/registrations";
+import { canSelfRelease, waitlistPosition } from "@/lib/services/waitlist";
+import { claimToken } from "@/lib/domain/claim-token";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +19,8 @@ export async function GET(req: NextRequest) {
     if (!reg) return withCors(req, NextResponse.json({ error: "Invalid or expired status link." }, { status: 404 }));
     const e = reg.event;
     const hasTicket = (reg.status === "CONFIRMED" || reg.status === "CHECKED_IN") && reg.ticketToken;
+    const now = new Date();
+    const liveOffer = reg.status === "OFFERED" && reg.offerNonce && reg.offerExpiresAt && reg.offerExpiresAt > now;
     const view: StatusView = {
       applicationCode: reg.applicationCode,
       firstName: reg.fullName.split(" ")[0] ?? reg.fullName,
@@ -28,9 +31,12 @@ export async function GET(req: NextRequest) {
       checkedInAt: reg.checkedInAt?.toISOString() ?? null,
       meetupVerified: !!reg.meetupVerifiedAt,
       meetupIdentifier: reg.meetupIdentifier,
-      statusReason: reg.status === "CANCELLED" ? reg.statusReason : null,
+      statusReason: ["CANCELLED", "EXPIRED", "NO_SHOW"].includes(reg.status) ? reg.statusReason : null,
       meetupDeadline: e.meetupConfirmHours && reg.approvedAt ? new Date(reg.approvedAt.getTime() + e.meetupConfirmHours * 3_600_000).toISOString() : null,
       waitlist: await waitlistPosition(reg),
+      offer: liveOffer ? { expiresAt: reg.offerExpiresAt!.toISOString(), claimToken: claimToken(reg.id, reg.offerNonce!) } : null,
+      canRelease: canSelfRelease(reg, e, now),
+      releasedAt: reg.releasedAt?.toISOString() ?? null,
       qr: hasTicket ? await QRCode.toDataURL(reg.ticketToken!, { width: 520, margin: 2, errorCorrectionLevel: "M" }) : null,
       event: {
         slug: e.slug,

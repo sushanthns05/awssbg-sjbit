@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AlertTriangle, ArrowUpRight, CalendarPlus, Check, Loader2, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -10,13 +10,62 @@ import { formatDate, formatDateTime, formatTime } from "@/lib/format";
 import { apiUrl, cn } from "@/lib/utils";
 import type { StatusView } from "@/lib/domain/status-view";
 import { LookupForm } from "./lookup-form";
+import { OfferCard, ReleaseSeat } from "./waitlist-cards";
+
+/** Statuses whose page refreshes itself (waitlist position, offer countdown) without a reload. */
+const LIVE_STATUSES = new Set(["WAITLISTED", "OFFERED"]);
+const POLL_MS = 30_000;
 
 type Load = { state: "idle" } | { state: "loading"; slow: boolean } | { state: "error"; message: string } | { state: "ok"; view: StatusView };
 
 /** Applicant status page. Reads the private token from ?t= and loads the status from the backend. */
 export function StatusPanel() {
-  const token = useSearchParams().get("t");
+  const params = useSearchParams();
+  const token = params.get("t");
+  const claim = params.get("claim");
   const [load, setLoad] = useState<Load>({ state: "idle" });
+  const [notice, setNotice] = useState<string | null>(null);
+  const shown = useRef<string | null>(null);
+  if (load.state === "ok") shown.current = load.view.status;
+
+  /** Quiet refresh: keeps the current view on screen and only swaps in the new data. */
+  const refresh = useCallback(async () => {
+    if (!token) return;
+    try {
+      const r = await fetch(apiUrl(`/api/status/view?t=${encodeURIComponent(token)}`), { cache: "no-store" });
+      if (!r.ok) return;
+      const view = (await r.json()) as StatusView;
+      const before = shown.current;
+      if (before && before !== view.status) {
+        setNotice(
+          view.status === "CONFIRMED"
+            ? "Seat claimed — you're confirmed. Your QR ticket is below and in your email."
+            : view.status === "APPROVED"
+              ? "Seat claimed. One more step: RSVP on Meetup to be confirmed."
+              : view.status === "CANCELLED" && view.releasedAt
+                ? "Your seat has been released. Thanks for letting us know."
+                : `Your status changed to "${statusMeta[view.status as Status]?.label ?? view.status}".`,
+        );
+      }
+      setLoad({ state: "ok", view });
+    } catch {
+      /* offline for a moment: the next poll tries again */
+    }
+  }, [token]);
+
+  const liveStatus = load.state === "ok" && LIVE_STATUSES.has(load.view.status);
+  useEffect(() => {
+    if (!liveStatus) return;
+    const id = setInterval(() => {
+      if (document.visibilityState === "visible") void refresh();
+    }, POLL_MS);
+    const onVisible = () => document.visibilityState === "visible" && void refresh();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [liveStatus, refresh]);
 
   useEffect(() => {
     if (!token) return setLoad({ state: "idle" });
@@ -37,7 +86,14 @@ export function StatusPanel() {
     };
   }, [token]);
 
-  if (load.state === "ok") return <StatusDetails v={load.view} />;
+  if (load.state === "ok") {
+    return (
+      <>
+        <p aria-live="polite" className={notice ? "mt-8 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4 text-sm font-medium" : "sr-only"}>{notice}</p>
+        <StatusDetails v={load.view} token={token!} claim={claim} onChanged={refresh} />
+      </>
+    );
+  }
   if (load.state === "loading") {
     return (
       <div className="glass mt-8 flex items-center gap-3 p-6 text-muted" role="status">
@@ -55,7 +111,7 @@ export function StatusPanel() {
   );
 }
 
-function StatusDetails({ v }: { v: StatusView }) {
+function StatusDetails({ v, token, claim, onChanged }: { v: StatusView; token: string; claim: string | null; onChanged: () => void }) {
   const status = v.status as Status;
   const meta = statusMeta[status];
   const step = journeyIndex(status);
@@ -102,11 +158,15 @@ function StatusDetails({ v }: { v: StatusView }) {
           <div>
             <p className="font-semibold">Your place on the waitlist</p>
             <p className="mt-1 text-sm text-muted">
-              {v.waitlist.position === 1 ? "You're next" : `${v.waitlist.position - 1} ${v.waitlist.position === 2 ? "person is" : "people are"} ahead of you`} ({v.waitlist.size} waiting). Seats are offered in the order people applied; we&apos;ll email you if one opens up.
+              You&apos;re #{v.waitlist.position} on the waitlist ({v.waitlist.size} waiting
+              {v.waitlist.position > 1 ? `, ${v.waitlist.position - 1} ahead of you` : ", you're next"}). Seats are offered in the order people applied; when one opens up we&apos;ll email you a link to claim it. This updates
+              automatically.
             </p>
           </div>
         </div>
       )}
+
+      {status === "OFFERED" && <OfferCard v={v} claimFromLink={claim} onChanged={onChanged} />}
 
       {status === "APPROVED" && (
         <div className="rounded-2xl border-2 border-brand bg-brand/10 p-6 sm:p-8">
@@ -157,6 +217,8 @@ function StatusDetails({ v }: { v: StatusView }) {
           </div>
         </div>
       )}
+
+      {v.canRelease && <ReleaseSeat token={token} onChanged={onChanged} />}
 
       <p className="rounded-xl border border-line bg-fg/[0.03] p-4 text-sm text-muted">
         <strong className="text-fg">Entry rule:</strong> only attendees whose status is <strong className="text-fg">Confirmed</strong> may enter the venue. Confirmed = application approved on this site <em>and</em> Meetup RSVP verified.
