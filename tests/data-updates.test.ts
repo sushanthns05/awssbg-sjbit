@@ -76,6 +76,8 @@ describe("one-time data updates", () => {
     // His email is on the Student Co-Lead card only.
     expect(lead[1]?.email).toBe("sushanthns05@gmail.com");
     expect(team.find((m) => m.team === "TECHNICAL" && m.name === "Sushanth N S")?.email).toBeNull();
+    expect(lead[2]?.email).toBe("rohansamrudha118@gmail.com");
+    expect(team.find((m) => m.team === "TECHNICAL" && m.name === "Rohan K")?.email).toBeNull();
   });
 
   it("runs each update only once, so later admin changes stick", async () => {

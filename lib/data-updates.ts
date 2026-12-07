@@ -97,6 +97,15 @@ export const dataUpdates: DataUpdate[] = [
       if (card && !card.email) await db.updateTeamMember(card.id, { ...teamInput(card), email: "sushanthns05@gmail.com" });
     },
   },
+  {
+    // Rohan K's email, on his Secretary card only (not his Technical Team card). Skipped if set in admin.
+    id: "2026-12-07-secretary-email",
+    async run() {
+      const db = store();
+      const card = (await db.listTeam()).find((m) => m.team === "LEADERSHIP" && m.tier === "SECRETARY");
+      if (card && !card.email) await db.updateTeamMember(card.id, { ...teamInput(card), email: "rohansamrudha118@gmail.com" });
+    },
+  },
 ];
 
 async function addClubRole(tier: Tier, name: string, order: number) {
