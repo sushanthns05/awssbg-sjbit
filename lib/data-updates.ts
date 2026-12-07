@@ -1,6 +1,9 @@
 import { store, type TeamMember } from "@/lib/data";
 import { linkedinProfiles, memberTitle, type Tier } from "@/content/team";
 import { setVolunteeringOpen } from "@/lib/services/volunteers";
+import { agendaSkeletonKey } from "@/lib/services/agenda";
+import { launchAgendaSkeleton } from "@/content/agenda";
+import { launchEvent } from "@/content/launch-event";
 
 /**
  * One-time changes to live data, run by the seed on every deploy (Render runs the seed before each build).
@@ -104,6 +107,21 @@ export const dataUpdates: DataUpdate[] = [
       const db = store();
       const card = (await db.listTeam()).find((m) => m.team === "LEADERSHIP" && m.tier === "SECRETARY");
       if (card && !card.email) await db.updateTeamMember(card.id, { ...teamInput(card), email: "rohansamrudha118@gmail.com" });
+    },
+  },
+  {
+    // Removes the unpublished TODO agenda drafts from the Launch Event (asked for, 7 Dec 2026). Only drafts
+    // whose title is still the skeleton's are deleted; anything edited or published stays.
+    id: "2026-12-07-remove-draft-agenda",
+    async run() {
+      const db = store();
+      const event = await db.getEventBySlug(launchEvent.slug);
+      if (!event) return;
+      await db.setSetting(agendaSkeletonKey(event.id), new Date().toISOString());
+      const drafts = new Set(launchAgendaSkeleton.map((s) => s.title));
+      for (const a of await db.listRecords("agenda")) {
+        if (a.eventId === event.id && !a.published && drafts.has(a.title)) await db.deleteRecord("agenda", a.id);
+      }
     },
   },
 ];

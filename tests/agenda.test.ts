@@ -62,6 +62,10 @@ describe("agenda service", () => {
     const items = await listAgenda(eventId);
     expect(items.every((a) => !a.published)).toBe(true);
     for (const a of items) expect(() => assertAgendaSlot(a, event, items)).not.toThrow();
+    // Deleting every draft doesn't bring them back on the next deploy.
+    for (const a of items) await store().deleteRecord("agenda", a.id);
+    expect(await seedAgendaSkeleton(eventId, launchAgendaSkeleton)).toBe(0);
+    expect(await listAgenda(eventId)).toHaveLength(0);
   });
 
   it("saves, rejects an overlap and reorders", async () => {

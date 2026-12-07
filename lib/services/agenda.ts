@@ -73,9 +73,14 @@ export async function moveAgendaItem(id: string, direction: "up" | "down", actor
 }
 
 /** Creates the unpublished draft skeleton for an event if it has no agenda yet. */
+/** Set once an event has had its draft skeleton (or already had an agenda), so emptying it later doesn't bring the drafts back. */
+export const agendaSkeletonKey = (eventId: string) => `agendaSkeleton.${eventId}`;
+
 export async function seedAgendaSkeleton(eventId: string, seeds: { start: string; end: string; type: string; title: string; description?: string }[]) {
   const event = await getEventById(eventId);
-  if (!event || (await listAgenda(eventId)).length > 0) return 0;
+  if (!event || (await store().getSetting(agendaSkeletonKey(eventId)))) return 0;
+  await store().setSetting(agendaSkeletonKey(eventId), new Date().toISOString());
+  if ((await listAgenda(eventId)).length > 0) return 0;
   let n = 0;
   for (const [i, s] of seeds.entries()) {
     const startTime = timeOnEventDay(event, s.start);

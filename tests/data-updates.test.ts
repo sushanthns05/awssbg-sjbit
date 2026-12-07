@@ -3,6 +3,9 @@ import { store } from "@/lib/data";
 import { applyDataUpdates, dataUpdates } from "@/lib/data-updates";
 import { isVolunteeringOpen, setVolunteeringOpen } from "@/lib/services/volunteers";
 import { wipe } from "./helpers";
+import { launchEvent } from "@/content/launch-event";
+import { launchAgendaSkeleton } from "@/content/agenda";
+import { listAgenda, seedAgendaSkeleton } from "@/lib/services/agenda";
 
 /** The Social Media team as it was live before the update. */
 async function oldSocialRoster() {
@@ -78,6 +81,27 @@ describe("one-time data updates", () => {
     expect(team.find((m) => m.team === "TECHNICAL" && m.name === "Sushanth N S")?.email).toBeNull();
     expect(lead[2]?.email).toBe("rohansamrudha118@gmail.com");
     expect(team.find((m) => m.team === "TECHNICAL" && m.name === "Rohan K")?.email).toBeNull();
+  });
+
+  it("removes the TODO agenda drafts but keeps edited or published slots", async () => {
+    const ev = await store().createEvent({
+      slug: launchEvent.slug,
+      title: "Launch",
+      tagline: "t",
+      description: "d",
+      startsAt: new Date("2026-12-14T13:30:00+05:30"),
+      endsAt: new Date("2026-12-14T16:30:00+05:30"),
+      venue: "SJBIT",
+    });
+    await seedAgendaSkeleton(ev.id, launchAgendaSkeleton);
+    const items = await listAgenda(ev.id);
+    const kept = items.find((a) => a.title === "Break")!;
+    await store().updateRecord("agenda", kept.id, { published: true });
+    const edited = items.find((a) => a.title === "Q&A")!;
+    await store().updateRecord("agenda", edited.id, { title: "Q&A with the speakers" });
+    await applyDataUpdates();
+    expect((await listAgenda(ev.id)).map((a) => a.title).sort()).toEqual(["Break", "Q&A with the speakers"]);
+    expect(await seedAgendaSkeleton(ev.id, launchAgendaSkeleton)).toBe(0);
   });
 
   it("runs each update only once, so later admin changes stick", async () => {
