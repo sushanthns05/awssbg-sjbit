@@ -24,6 +24,14 @@ const advisorCard = {
 
 type Section = { value: string; label: string };
 
+/** What each club role does, in short (from the final roster). */
+const CLUB_ROLE_TEXT: Record<string, string> = {
+  STUDENT_CO_LEAD:
+    "Backs up the Student Leader and runs meetings when they're away, coordinates the team leads and tracks progress, co-plans events and looks after member onboarding.",
+  SECRETARY:
+    "Schedules meetings and keeps the minutes, attendance and club records, and prepares official letters, permissions and event reports for the college.",
+};
+
 export function TeamSections({ members }: { members: TeamMember[] }) {
   const leaders = members.filter((m) => m.tier === "LEADER");
   // Student Co-Lead, then Secretary. They also sit on a team, which their card mentions.
@@ -102,17 +110,20 @@ export function TeamSections({ members }: { members: TeamMember[] }) {
                 title="Leading AWS SBG at SJBIT"
                 text="Sets the direction for the group, works with all five teams and represents SJBIT in the AWS Student Builder Group programme."
               />
-              {clubRoles.length > 0 && (
-                <div className="mt-12">
-                  <p className="label-mono mb-4">Student Co-Lead &amp; Secretary</p>
-                  <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-                    {clubRoles.map((m) => {
-                      const also = alsoOn(m);
-                      return <MemberCard key={m.id} m={m} label={also ? [tierLabels[m.tier as Tier], also] : tierLabels[m.tier as Tier]} />;
-                    })}
+              {clubRoles.map((m) => {
+                const also = alsoOn(m);
+                const role = tierLabels[m.tier as Tier];
+                return (
+                  <div key={m.id} className="mt-14 border-t border-line pt-12">
+                    <Feature
+                      eyebrow={role}
+                      card={<MemberCard m={m} size="lg" label={also ? [role, also] : role} />}
+                      title={`${role}, AWS SBG SJBIT`}
+                      text={`${CLUB_ROLE_TEXT[m.tier] ?? ""}${also ? ` Also ${also.replace(/^Member,/, "a member of the").replace(/^Co-Lead,/, "Co-Lead of the").replace(/^Lead,/, "Lead of the")}.` : ""}`}
+                    />
                   </div>
-                </div>
-              )}
+                );
+              })}
             </Panel>
           </Tabs.Content>
         )}
