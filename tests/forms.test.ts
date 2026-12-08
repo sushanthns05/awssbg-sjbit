@@ -2,11 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ZodError } from "zod";
 import { store } from "@/lib/data";
 import { SLUG, wipe } from "./helpers";
-import { registrationSchema, volunteerSchema, type RegistrationInput } from "@/lib/validation";
+import { registrationSchema, registrationSchemaFor, volunteerSchema, volunteerSchemaFor, type RegistrationInput } from "@/lib/validation";
+import { applyDataUpdates, dataUpdates } from "@/lib/data-updates";
 import { editRegistrationDetails, submitApplication } from "@/lib/services/registrations";
 import { editVolunteerDetails, listVolunteers, submitVolunteer, volunteersCsv } from "@/lib/services/volunteers";
 import { formConfigKey, getFormConfig, saveFormConfig } from "@/lib/services/forms";
-import { answerColumns, fieldText, optionsFor, parseFormConfig, readStoredAnswers } from "@/lib/forms/config";
+import { answerColumns, deletedFields, fieldText, optionsFor, parseFormConfig, readStoredAnswers } from "@/lib/forms/config";
 import { errorResponse } from "@/lib/http";
 import { snapshotFromDb } from "@/lib/public-data";
 
@@ -123,6 +124,26 @@ describe("form content (Admin → Forms)", () => {
     await store().setSetting(formConfigKey("volunteer"), "{not json");
     expect(await getFormConfig("volunteer")).toEqual({ fields: {}, options: {}, custom: [] });
   });
+
+  it("deletes only questions that aren't needed to run the event, and keeps an emptied help text empty", () => {
+    const reg = parseFormConfig("registration", {
+      fields: { heardFrom: { hidden: true }, interests: { hidden: true }, email: { hidden: true }, usn: { hidden: true }, phone: { hint: "" } },
+    });
+    expect([...deletedFields("registration", reg)].sort()).toEqual(["heardFrom", "interests"]);
+    expect(fieldText("registration", reg, "phone").hint).toBeUndefined();
+    const vol = parseFormConfig("volunteer", { fields: { team: { hidden: true }, reason: { hidden: true }, skills: { hidden: true } } });
+    expect([...deletedFields("volunteer", vol)].sort()).toEqual(["reason", "skills"]);
+  });
+
+  it("the deploy update deletes the dietary question and keeps the other edits", async () => {
+    await saveFormConfig("registration", { fields: { fullName: { label: "Your name" } }, custom: [TSHIRT] }, ADMIN);
+    const update = dataUpdates.find((u) => u.id === "2026-12-08-delete-dietary-question")!;
+    expect(await applyDataUpdates([update])).toEqual([update.id]);
+    const cfg = await getFormConfig("registration");
+    expect(cfg.fields).toEqual({ fullName: { label: "Your name" }, accessibilityNeeds: { hidden: true } });
+    expect(cfg.custom.map((q) => q.id)).toEqual(["q_tshirt"]);
+    expect(await applyDataUpdates([update])).toEqual([]); // runs once
+  });
 });
 
 describe("submissions with extra questions", () => {
@@ -154,6 +175,33 @@ describe("submissions with extra questions", () => {
     const r = await submitApplication(SLUG, input({ heardFrom: "College fest", interests: ["Serverless"] }));
     expect(r.heardFrom).toBe("College fest");
     expect(r.customAnswers).toBe("[]");
+  });
+
+  it("accepts a submission without the deleted questions and stores them blank", async () => {
+    const cfg = await saveFormConfig(
+      "registration",
+      { fields: { heardFrom: { hidden: true }, department: { hidden: true }, yearOfStudy: { hidden: true }, awsExperience: { hidden: true }, interests: { hidden: true }, accessibilityNeeds: { hidden: true } } },
+      ADMIN,
+    );
+    const data = registrationSchemaFor(cfg).parse({
+      fullName: "Kiran R",
+      email: "kiran@example.com",
+      phone: "+91 98765 43210",
+      isSjbit: true,
+      usn: "1JB23CS900",
+      meetupIdentifier: "kiran@example.com",
+      heardFrom: "Something stale",
+      accessibilityNeeds: "dropped",
+      consent: true,
+    });
+    const r = await submitApplication(SLUG, data);
+    expect(r).toMatchObject({ heardFrom: "", department: "", yearOfStudy: "", awsExperience: "", interests: "[]", accessibilityNeeds: null });
+
+    const vcfg = await saveFormConfig("volunteer", { fields: { branch: { hidden: true }, year: { hidden: true }, availability: { hidden: true }, reason: { hidden: true } } }, ADMIN);
+    const { branch: _b, year: _y, availability: _a, reason: _r, ...rest } = volunteer;
+    const v = await submitVolunteer(volunteerSchemaFor(vcfg).parse(rest));
+    expect(v).toMatchObject({ branch: "", year: "", availability: "", reason: "" });
+    expect(() => volunteerSchema.parse(rest)).toThrow(); // still required while the questions are on the form
   });
 
   it("stores volunteer answers and adds a CSV column per question", async () => {

@@ -6,6 +6,7 @@ import { launchAgendaSkeleton } from "@/content/agenda";
 import { launchEvent } from "@/content/launch-event";
 import { faqSeeds } from "@/content/faq";
 import { deleteSpeaker } from "@/lib/services/speakers";
+import { getFormConfig, saveFormConfig } from "@/lib/services/forms";
 
 /**
  * One-time changes to live data, run by the seed on every deploy (Render runs the seed before each build).
@@ -173,6 +174,16 @@ export const dataUpdates: DataUpdate[] = [
       for (const s of await store().listRecords("speakers")) {
         if (!s.published && /^todo:/i.test(s.name.trim())) await deleteSpeaker(s.id, ACTOR);
       }
+    },
+  },
+  {
+    // Deletes the "Dietary or accessibility needs" question from the registration form (asked for,
+    // 8 Dec 2026). Any other edits to the form are kept; answers already given stay on registrations.
+    id: "2026-12-08-delete-dietary-question",
+    async run() {
+      const cfg = await getFormConfig("registration");
+      const field = cfg.fields.accessibilityNeeds ?? {};
+      await saveFormConfig("registration", { ...cfg, fields: { ...cfg.fields, accessibilityNeeds: { ...field, hidden: true } } }, ACTOR);
     },
   },
 ];
