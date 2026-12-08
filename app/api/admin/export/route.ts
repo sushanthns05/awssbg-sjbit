@@ -7,6 +7,8 @@ import { audit } from "@/lib/repo/audit";
 import { parseJson } from "@/lib/utils";
 import type { Status } from "@/lib/domain/status";
 import { csvCell } from "@/lib/csv";
+import { answerColumns } from "@/lib/forms/config";
+import { getFormConfig } from "@/lib/services/forms";
 
 const cell = csvCell;
 
@@ -24,9 +26,10 @@ export async function GET(req: NextRequest) {
     const event = await getEventById(eventId);
     if (!event) return new Response("Event not found", { status: 404 });
     const rows = await listAllForEvent(event.id, type.statuses);
-    const header = ["Code", "Status", "Name", "Email", "Phone", "USN", "College", "Category", "Department", "Year", "AWS experience", "Interests", "Meetup", "Meetup verified at", "Applied at", "Approved at", "Confirmed at", "Checked in at", "Checked in by", "Accessibility", "Notes"];
+    const extra = answerColumns(rows.map((r) => r.customAnswers), (await getFormConfig("registration")).custom);
+    const header = ["Code", "Status", "Name", "Email", "Phone", "USN", "College", "Category", "Department", "Year", "AWS experience", "Interests", "Meetup", "Meetup verified at", "Applied at", "Approved at", "Confirmed at", "Checked in at", "Checked in by", "Accessibility", ...extra.headers, "Notes"];
     const lines = rows.map((r) =>
-      [r.applicationCode, r.status, r.fullName, r.email, r.phone, r.usn, r.collegeName, r.seatCategory, r.department, r.yearOfStudy, r.awsExperience, parseJson<string[]>(r.interests, []).join("; "), r.meetupIdentifier, r.meetupVerifiedAt, r.createdAt, r.approvedAt, r.confirmedAt, r.checkedInAt, r.checkedInBy, r.accessibilityNeeds, r.notes]
+      [r.applicationCode, r.status, r.fullName, r.email, r.phone, r.usn, r.collegeName, r.seatCategory, r.department, r.yearOfStudy, r.awsExperience, parseJson<string[]>(r.interests, []).join("; "), r.meetupIdentifier, r.meetupVerifiedAt, r.createdAt, r.approvedAt, r.confirmedAt, r.checkedInAt, r.checkedInBy, r.accessibilityNeeds, ...extra.cells(r.customAnswers), r.notes]
         .map(cell)
         .join(","),
     );

@@ -1,21 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
-import { useForm } from "react-hook-form";
+import { useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AlertTriangle, ArrowLeft, ArrowRight, ArrowUpRight, CheckCircle2, Copy, Loader2, Users } from "lucide-react";
-import {
-  EXPERIENCE,
-  EXPERIENCE_LABELS,
-  HEARD_FROM,
-  INTERESTS,
-  YEARS,
-  YEAR_LABELS,
-  registrationSchema,
-  type RegistrationData,
-  type RegistrationInput,
-} from "@/lib/validation";
+import { EXPERIENCE, EXPERIENCE_LABELS, YEARS, YEAR_LABELS, registrationFormSchema, type RegistrationData, type RegistrationInput } from "@/lib/validation";
+import { fieldText, optionsFor, type AnswerValue } from "@/lib/forms/config";
+import { CustomQuestions } from "@/components/forms/custom-questions";
+import { useFormConfig } from "@/components/site/live-data";
 import { Field } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import { FormSteps } from "@/components/events/form-steps";
@@ -23,6 +16,8 @@ import { apiUrl, cn } from "@/lib/utils";
 import { postJson } from "@/lib/fetch-json";
 
 type Result = { status: string; applicationCode: string; statusUrl: string | null };
+type FormIn = RegistrationInput & { answers?: Record<string, unknown> };
+type FormOut = RegistrationData & { answers: Record<string, AnswerValue> };
 
 /** Fields filled in on step 1; everything else is on step 2. */
 const STEP1: (keyof RegistrationInput)[] = [
@@ -39,8 +34,12 @@ export function RegistrationForm({ slug, meetupUrl, waitlist }: { slug: string; 
   const [slow, setSlow] = useState(false);
   const [step, setStep] = useState<1 | 2>(1);
   const [sentTo, setSentTo] = useState({ email: "", meetup: "" });
-  const { register, handleSubmit, watch, formState, setError, setFocus, setValue, trigger, getValues } = useForm<RegistrationInput, unknown, RegistrationData>({
-    resolver: zodResolver(registrationSchema),
+  const cfg = useFormConfig("registration");
+  const t = (key: string) => fieldText("registration", cfg, key);
+  // Rebuilt only when the form's content changes (Admin → Forms), so the check always matches what's shown.
+  const resolver = useMemo(() => zodResolver(registrationFormSchema(cfg.custom)) as unknown as Resolver<FormIn, unknown, FormOut>, [cfg]);
+  const { register, handleSubmit, watch, formState, setError, setFocus, setValue, trigger, getValues } = useForm<FormIn, unknown, FormOut>({
+    resolver,
     defaultValues: { isSjbit: true, interests: [], consent: false as unknown as true },
     mode: "onTouched",
   });
@@ -96,6 +95,8 @@ export function RegistrationForm({ slug, meetupUrl, waitlist }: { slug: string; 
       }
       const fields = Object.keys(body.fields ?? {}) as (keyof RegistrationInput)[];
       for (const k of fields) setError(k, { message: body.fields![k]![0] });
+      const firstAnswer = fields.find((k) => String(k).startsWith("answers."));
+      if (firstAnswer) setFocus(firstAnswer);
       setServerError(body.error ?? "Something went wrong. Please try again.");
       const onStep1 = fields.find((k) => STEP1.includes(k));
       if (onStep1) backToStep1(onStep1);
@@ -200,19 +201,19 @@ export function RegistrationForm({ slug, meetupUrl, waitlist }: { slug: string; 
         <legend className="sr-only">About you</legend>
         <h2 className="text-xl font-semibold">About you</h2>
         <div className="grid gap-5 sm:grid-cols-2">
-          <Field label="Full name" htmlFor="fullName" error={e.fullName?.message} required>
-            <input id="fullName" className="field" autoComplete="name" aria-invalid={!!e.fullName} aria-describedby={describedBy("fullName", !!e.fullName)} {...register("fullName")} />
+          <Field label={t("fullName").label} hint={t("fullName").hint} htmlFor="fullName" error={e.fullName?.message} required>
+            <input id="fullName" className="field" autoComplete="name" placeholder={t("fullName").placeholder} aria-invalid={!!e.fullName} aria-describedby={describedBy("fullName", !!e.fullName)} {...register("fullName")} />
           </Field>
-          <Field label="Email (college or personal)" htmlFor="email" error={e.email?.message} required>
-            <input id="email" type="email" className="field" autoComplete="email" aria-invalid={!!e.email} aria-describedby={describedBy("email", !!e.email)} {...register("email")} />
+          <Field label={t("email").label} hint={t("email").hint} htmlFor="email" error={e.email?.message} required>
+            <input id="email" type="email" className="field" autoComplete="email" placeholder={t("email").placeholder} aria-invalid={!!e.email} aria-describedby={describedBy("email", !!e.email)} {...register("email")} />
           </Field>
-          <Field label="Phone / WhatsApp" htmlFor="phone" error={e.phone?.message} hint="10-digit number, with +91 if you like" required>
-            <input id="phone" type="tel" inputMode="tel" className="field" autoComplete="tel" aria-invalid={!!e.phone} aria-describedby={e.phone ? "phone-error" : "phone-hint"} {...register("phone")} />
+          <Field label={t("phone").label} htmlFor="phone" error={e.phone?.message} hint={t("phone").hint} required>
+            <input id="phone" type="tel" inputMode="tel" className="field" autoComplete="tel" placeholder={t("phone").placeholder} aria-invalid={!!e.phone} aria-describedby={e.phone ? "phone-error" : "phone-hint"} {...register("phone")} />
           </Field>
-          <Field label="How did you hear about us?" htmlFor="heardFrom" error={e.heardFrom?.message} required>
+          <Field label={t("heardFrom").label} hint={t("heardFrom").hint} htmlFor="heardFrom" error={e.heardFrom?.message} required>
             <select id="heardFrom" className="field" defaultValue="" aria-invalid={!!e.heardFrom} aria-describedby={describedBy("heardFrom", !!e.heardFrom)} {...register("heardFrom")}>
               <option value="" disabled>Choose one</option>
-              {HEARD_FROM.map((h) => <option key={h} value={h}>{h}</option>)}
+              {optionsFor(cfg, "heardFrom").map((h) => <option key={h} value={h}>{h}</option>)}
             </select>
           </Field>
         </div>
@@ -246,23 +247,29 @@ export function RegistrationForm({ slug, meetupUrl, waitlist }: { slug: string; 
         </div>
         <div className="grid gap-5 sm:grid-cols-2">
           {!isSjbit && (
-            <Field label="College name" htmlFor="collegeName" error={e.collegeName?.message} required>
-              <input id="collegeName" className="field" autoComplete="organization" placeholder="e.g. RV College of Engineering" aria-invalid={!!e.collegeName} aria-describedby={describedBy("collegeName", !!e.collegeName)} {...register("collegeName")} />
+            <Field label={t("collegeName").label} hint={t("collegeName").hint} htmlFor="collegeName" error={e.collegeName?.message} required>
+              <input id="collegeName" className="field" autoComplete="organization" placeholder={t("collegeName").placeholder} aria-invalid={!!e.collegeName} aria-describedby={describedBy("collegeName", !!e.collegeName)} {...register("collegeName")} />
             </Field>
           )}
-          <Field label="USN" htmlFor="usn" error={e.usn?.message} hint={isSjbit ? "e.g. 1JB23CS001" : "Your university seat number / roll number"} required>
-            <input id="usn" className="field uppercase" autoComplete="off" aria-invalid={!!e.usn} aria-describedby={e.usn ? "usn-error" : "usn-hint"} {...register("usn")} />
+          <Field
+            label={t("usn").label}
+            htmlFor="usn"
+            error={e.usn?.message}
+            hint={t("usn").customHint ? t("usn").hint : isSjbit ? "e.g. 1JB23CS001" : "Your university seat number / roll number"}
+            required
+          >
+            <input id="usn" className="field uppercase" autoComplete="off" placeholder={t("usn").placeholder} aria-invalid={!!e.usn} aria-describedby={e.usn ? "usn-error" : "usn-hint"} {...register("usn")} />
           </Field>
-          <Field label="Department / branch" htmlFor="department" error={e.department?.message} required>
-            <input id="department" className="field" placeholder="e.g. Computer Science" aria-invalid={!!e.department} aria-describedby={describedBy("department", !!e.department)} {...register("department")} />
+          <Field label={t("department").label} hint={t("department").hint} htmlFor="department" error={e.department?.message} required>
+            <input id="department" className="field" placeholder={t("department").placeholder} aria-invalid={!!e.department} aria-describedby={describedBy("department", !!e.department)} {...register("department")} />
           </Field>
-          <Field label="Year of study" htmlFor="yearOfStudy" error={e.yearOfStudy?.message} required>
+          <Field label={t("yearOfStudy").label} hint={t("yearOfStudy").hint} htmlFor="yearOfStudy" error={e.yearOfStudy?.message} required>
             <select id="yearOfStudy" className="field" defaultValue="" aria-invalid={!!e.yearOfStudy} aria-describedby={describedBy("yearOfStudy", !!e.yearOfStudy)} {...register("yearOfStudy")}>
               <option value="" disabled>Choose year</option>
               {YEARS.map((y) => <option key={y} value={y}>{YEAR_LABELS[y]}</option>)}
             </select>
           </Field>
-          <Field label="Prior AWS experience" htmlFor="awsExperience" error={e.awsExperience?.message} required>
+          <Field label={t("awsExperience").label} hint={t("awsExperience").hint} htmlFor="awsExperience" error={e.awsExperience?.message} required>
             <select id="awsExperience" className="field" defaultValue="" aria-invalid={!!e.awsExperience} aria-describedby={describedBy("awsExperience", !!e.awsExperience)} {...register("awsExperience")}>
               <option value="" disabled>Choose level</option>
               {EXPERIENCE.map((x) => <option key={x} value={x}>{EXPERIENCE_LABELS[x]}</option>)}
@@ -271,12 +278,13 @@ export function RegistrationForm({ slug, meetupUrl, waitlist }: { slug: string; 
         </div>
       </fieldset>
 
-      <fieldset className="glass space-y-4 p-6 sm:p-8" aria-describedby={e.interests ? "interests-error" : undefined}>
+      <fieldset className="glass space-y-4 p-6 sm:p-8" aria-describedby={e.interests ? "interests-error" : t("interests").hint ? "interests-hint" : undefined}>
         <legend className="text-xl font-semibold">
-          Areas of interest <span className="text-accent" aria-hidden>*</span>
+          {t("interests").label} <span className="text-accent" aria-hidden>*</span>
         </legend>
+        {t("interests").hint && <p id="interests-hint" className="text-sm text-muted">{t("interests").hint}</p>}
         <div className="flex flex-wrap gap-2">
-          {INTERESTS.map((i) => (
+          {optionsFor(cfg, "interests").map((i) => (
             <label key={i} className="cursor-pointer">
               <input type="checkbox" value={i} className="peer sr-only" {...register("interests")} />
               <span className="inline-block rounded-full border border-line px-4 py-2 text-sm transition peer-checked:border-brand peer-checked:bg-brand peer-checked:font-medium peer-checked:text-ink peer-focus-visible:ring-2 peer-focus-visible:ring-brand hover:border-brand/50">
@@ -318,18 +326,15 @@ export function RegistrationForm({ slug, meetupUrl, waitlist }: { slug: string; 
       <fieldset className="glass space-y-5 p-6 sm:p-8">
         <legend className="sr-only">Your Meetup details</legend>
         <h2 className="text-xl font-semibold">Your Meetup details</h2>
-        <Field
-          label="Meetup profile name or email"
-          htmlFor="meetupIdentifier"
-          error={e.meetupIdentifier?.message}
-          hint="The name on your Meetup profile, or the email you signed up to Meetup with. Without a match you can't be confirmed."
-          required
-        >
-          <input id="meetupIdentifier" className="field" aria-invalid={!!e.meetupIdentifier} aria-describedby={e.meetupIdentifier ? "meetupIdentifier-error" : "meetupIdentifier-hint"} {...register("meetupIdentifier")} />
+        <Field label={t("meetupIdentifier").label} htmlFor="meetupIdentifier" error={e.meetupIdentifier?.message} hint={t("meetupIdentifier").hint} required>
+          <input id="meetupIdentifier" className="field" placeholder={t("meetupIdentifier").placeholder} aria-invalid={!!e.meetupIdentifier} aria-describedby={e.meetupIdentifier ? "meetupIdentifier-error" : "meetupIdentifier-hint"} {...register("meetupIdentifier")} />
         </Field>
-        <Field label="Dietary or accessibility needs (optional)" htmlFor="accessibilityNeeds" error={e.accessibilityNeeds?.message}>
-          <textarea id="accessibilityNeeds" rows={3} className="field resize-y" {...register("accessibilityNeeds")} />
-        </Field>
+        {!t("accessibilityNeeds").hidden && (
+          <Field label={t("accessibilityNeeds").label} hint={t("accessibilityNeeds").hint} htmlFor="accessibilityNeeds" error={e.accessibilityNeeds?.message}>
+            <textarea id="accessibilityNeeds" rows={3} className="field resize-y" placeholder={t("accessibilityNeeds").placeholder} {...register("accessibilityNeeds")} />
+          </Field>
+        )}
+        <CustomQuestions questions={cfg.custom} register={register as never} errors={e.answers as never} idPrefix="r" />
         <div className="hidden" aria-hidden>
           <label htmlFor="website">Website</label>
           <input id="website" tabIndex={-1} autoComplete="off" {...register("website")} />

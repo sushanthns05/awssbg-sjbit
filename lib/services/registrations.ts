@@ -5,7 +5,10 @@ import { AppError } from "@/lib/errors";
 import { newApplicationCode, newToken } from "@/lib/domain/ids";
 import { registrationState, seatsLeftFor, type SeatCategory } from "@/lib/domain/event";
 import { seatDelta, statusMeta, type Status } from "@/lib/domain/status";
-import { SJBIT_NAME, type RegistrationData } from "@/lib/validation";
+import { registrationEditSchema, SJBIT_NAME, type RegistrationData } from "@/lib/validation";
+import type { RegistrationDetails } from "@/lib/data";
+import { answersSchema, mergeStoredAnswers, readStoredAnswers } from "@/lib/forms/config";
+import { checkSubmission, getFormConfig } from "@/lib/services/forms";
 import { renderEmail, type EmailKind } from "@/lib/email/templates";
 import { queueEmail } from "@/lib/email/outbox";
 import { buildIcs } from "@/lib/ics";
@@ -69,7 +72,8 @@ export async function notify(kind: EmailKind | undefined, reg: RegistrationWithE
 /* Public: Step 1 application                                          */
 /* ------------------------------------------------------------------ */
 
-export async function submitApplication(slug: string, data: RegistrationData, now = new Date()) {
+/** `answers`: replies to the extra questions from Admin → Forms, checked against the form as it is now. */
+export async function submitApplication(slug: string, data: RegistrationData, now = new Date(), answers: unknown = {}) {
   const event = await getEventBySlug(slug);
   if (!event || !event.published) throw new AppError("NOT_FOUND", "Event not found");
 
@@ -86,6 +90,7 @@ export async function submitApplication(slug: string, data: RegistrationData, no
     throw new AppError(state.reason === "full" ? "FULL" : "CLOSED", msg);
   }
 
+  const customAnswers = checkSubmission("registration", await getFormConfig("registration"), data, answers);
   const usn = data.usn || undefined;
 
   // Pending applications don't hold seats; only the waitlist decision depends on availability right now.
@@ -110,12 +115,51 @@ export async function submitApplication(slug: string, data: RegistrationData, no
     interests: JSON.stringify(data.interests),
     meetupIdentifier: data.meetupIdentifier,
     accessibilityNeeds: data.accessibilityNeeds ?? null,
+    customAnswers,
     consentAt: now,
     applicationCode: newApplicationCode(),
     statusToken: newToken(32),
   });
   await notify(EMAIL_FOR_STATUS[status], reg);
   return reg;
+}
+
+/* ------------------------------------------------------------------ */
+/* Admin: correcting an applicant's details                            */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Saves an admin's corrections to what someone submitted. Status, seat, tokens and the SJBIT/other-college
+ * category stay as they are. Only changed fields are written; the audit log records which ones (not the values).
+ */
+export async function editRegistrationDetails(id: string, input: unknown, actor: string) {
+  const reg = await store().findRegistration(id);
+  if (!reg) throw new AppError("NOT_FOUND", "Registration not found");
+  const d = registrationEditSchema.parse(input);
+  const cfg = await getFormConfig("registration");
+  const answers = answersSchema(cfg.custom, true).parse(d.answers);
+  if (reg.seatCategory !== "SJBIT" && (!d.collegeName || d.collegeName.length < 2)) throw new AppError("VALIDATION", "Enter the college name.");
+  const next: RegistrationDetails = {
+    fullName: d.fullName,
+    email: d.email,
+    phone: d.phone,
+    usn: d.usn ?? null,
+    department: d.department,
+    yearOfStudy: d.yearOfStudy,
+    heardFrom: d.heardFrom,
+    awsExperience: d.awsExperience,
+    interests: JSON.stringify(d.interests),
+    meetupIdentifier: d.meetupIdentifier,
+    accessibilityNeeds: d.accessibilityNeeds ?? null,
+    customAnswers: JSON.stringify(mergeStoredAnswers(readStoredAnswers(reg.customAnswers), cfg.custom, answers)),
+    ...(reg.seatCategory === "SJBIT" ? {} : { collegeName: d.collegeName }),
+  };
+  const changed = (Object.keys(next) as (keyof RegistrationDetails)[]).filter((k) => next[k] !== reg[k]);
+  if (changed.length === 0) return { reg, changed };
+  const patch = Object.fromEntries(changed.map((k) => [k, next[k]])) as RegistrationDetails;
+  const saved = await store().updateRegistrationDetails(id, patch);
+  await audit(actor, "registration.edit", "Registration", id, { fields: changed });
+  return { reg: saved, changed };
 }
 
 /* ------------------------------------------------------------------ */

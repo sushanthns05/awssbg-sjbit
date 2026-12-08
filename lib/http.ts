@@ -69,7 +69,14 @@ export async function assertRateLimit(req: NextRequest, bucket: string, limit: n
 export function errorResponse(e: unknown) {
   if (e instanceof AppError) return NextResponse.json({ error: e.message, code: e.code }, { status: e.status });
   if (e instanceof ZodError) {
-    return NextResponse.json({ error: "Please fix the highlighted fields.", code: "VALIDATION", fields: e.flatten().fieldErrors }, { status: 400 });
+    // Answers to extra form questions are keyed "answers.<question id>" so the form can show each next to its question.
+    const fields = e.flatten((i) => i.message).fieldErrors as Record<string, string[]>;
+    for (const i of e.issues) {
+      if (i.path[0] !== "answers" || i.path[1] === undefined) continue;
+      (fields[`answers.${String(i.path[1])}`] ??= []).push(i.message);
+      delete fields.answers;
+    }
+    return NextResponse.json({ error: "Please fix the highlighted fields.", code: "VALIDATION", fields }, { status: 400 });
   }
   console.error(e);
   return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });

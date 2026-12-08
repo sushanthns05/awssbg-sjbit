@@ -15,6 +15,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
     showMeetup: snapshot.showMeetup,
     volunteerOpen: snapshot.volunteerOpen,
     events: Object.fromEntries(snapshot.events.filter((e) => e.hasRegistration).map((e) => [e.slug, publicSeatInfo(e)])),
+    forms: snapshot.forms,
   };
   return (
     <LiveProvider initial={initial}>

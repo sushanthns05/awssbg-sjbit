@@ -2,6 +2,7 @@ import { z } from "zod";
 import { projectTags } from "@/content/projects";
 import { FAQ_CATEGORIES } from "@/content/faq";
 import { AGENDA_TYPES } from "@/lib/domain/agenda";
+import { answersSchema, DEFAULT_OPTIONS, type CustomQuestion } from "@/lib/forms/config";
 
 /** Trim and strip control characters (keeps newlines and tabs for free text). */
 const clean = (v: string) => v.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim();
@@ -23,69 +24,77 @@ export const YEAR_LABELS: Record<(typeof YEARS)[number], string> = {
   PG: "Postgraduate",
   Other: "Other",
 };
-export const HEARD_FROM = ["Instagram", "LinkedIn", "WhatsApp", "Meetup", "Friend or classmate", "Faculty", "Poster on campus", "Other"] as const;
+/** Default choices; admins can change them in Admin → Forms (see lib/forms/config.ts). */
+export const HEARD_FROM = DEFAULT_OPTIONS.heardFrom;
 export const EXPERIENCE = ["NONE", "BEGINNER", "INTERMEDIATE"] as const;
 export const EXPERIENCE_LABELS: Record<(typeof EXPERIENCE)[number], string> = {
   NONE: "None",
   BEGINNER: "Beginner",
   INTERMEDIATE: "Intermediate",
 };
-export const INTERESTS = [
-  "Cloud Computing",
-  "AI & ML",
-  "DevOps",
-  "Software Engineering",
-  "Open Source",
-  "Cybersecurity",
-  "Data & Analytics",
-  "Design & Media",
-  "Events & Community",
-] as const;
+export const INTERESTS = DEFAULT_OPTIONS.interests;
 
 export const SJBIT_NAME = "SJB Institute of Technology";
 
-export const registrationSchema = z
-  .object({
-    fullName: text(2, 100),
-    email: z.string().transform((v) => clean(v).toLowerCase()).pipe(z.string().email("Enter a valid email").max(254)),
-    phone: z
-      .string()
-      .transform((v) => clean(v).replace(/[\s-]/g, ""))
-      .pipe(z.string().regex(/^\+?\d{10,14}$/, "Enter a valid phone/WhatsApp number")),
-    isSjbit: z.boolean(),
-    usn: z
-      .string()
-      .optional()
-      .transform((v) => (v ? clean(v).toUpperCase().replace(/\s/g, "") : ""))
-      .pipe(
-        z
-          .string()
-          .min(1, "Enter your USN")
-          .min(6, "Enter your full USN")
-          .max(15, "USN is too long")
-          .regex(/^[0-9A-Z]*$/, "USN should only contain letters and numbers"),
-      )
-      // Keeps the output type in line with the form's input type (always set at runtime).
-      .transform((v) => v || undefined),
-    collegeName: optionalText(150),
-    department: text(2, 100),
-    yearOfStudy: z.enum(YEARS, { errorMap: () => ({ message: "Choose your year" }) }),
-    heardFrom: z.enum(HEARD_FROM, { errorMap: () => ({ message: "Tell us how you heard about us" }) }),
-    awsExperience: z.enum(EXPERIENCE, { errorMap: () => ({ message: "Choose your AWS experience" }) }),
-    interests: z.array(z.enum(INTERESTS)).min(1, "Pick at least one interest").max(INTERESTS.length),
-    meetupIdentifier: text(2, 120),
-    accessibilityNeeds: optionalText(500),
-    consent: z.literal(true, { errorMap: () => ({ message: "You must agree to continue" }) }),
-    /** Honeypot: real users never see or fill this. */
-    website: z.string().max(200).optional(),
-  })
-  .superRefine((v, ctx) => {
-    if (!v.isSjbit && (!v.collegeName || v.collegeName.length < 2))
-      ctx.addIssue({ code: "custom", path: ["collegeName"], message: "Enter your college name" });
-  });
+const registrationFields = z.object({
+  fullName: text(2, 100),
+  email: z.string().transform((v) => clean(v).toLowerCase()).pipe(z.string().email("Enter a valid email").max(254)),
+  phone: z
+    .string()
+    .transform((v) => clean(v).replace(/[\s-]/g, ""))
+    .pipe(z.string().regex(/^\+?\d{10,14}$/, "Enter a valid phone/WhatsApp number")),
+  isSjbit: z.boolean(),
+  usn: z
+    .string()
+    .optional()
+    .transform((v) => (v ? clean(v).toUpperCase().replace(/\s/g, "") : ""))
+    .pipe(
+      z
+        .string()
+        .min(1, "Enter your USN")
+        .min(6, "Enter your full USN")
+        .max(15, "USN is too long")
+        .regex(/^[0-9A-Z]*$/, "USN should only contain letters and numbers"),
+    )
+    // Keeps the output type in line with the form's input type (always set at runtime).
+    .transform((v) => v || undefined),
+  collegeName: optionalText(150),
+  department: text(2, 100),
+  yearOfStudy: z.enum(YEARS, { errorMap: () => ({ message: "Choose your year" }) }),
+  // Choices are editable in Admin → Forms; the server checks the answer against the current list.
+  heardFrom: z.string().transform(clean).pipe(z.string().min(1, "Tell us how you heard about us").max(80)),
+  awsExperience: z.enum(EXPERIENCE, { errorMap: () => ({ message: "Choose your AWS experience" }) }),
+  interests: z.array(z.string().max(80)).min(1, "Pick at least one interest").max(30),
+  meetupIdentifier: text(2, 120),
+  accessibilityNeeds: optionalText(500),
+  consent: z.literal(true, { errorMap: () => ({ message: "You must agree to continue" }) }),
+  /** Honeypot: real users never see or fill this. */
+  website: z.string().max(200).optional(),
+});
+
+const collegeRule = (v: { isSjbit: boolean; collegeName?: string }, ctx: z.RefinementCtx) => {
+  if (!v.isSjbit && (!v.collegeName || v.collegeName.length < 2)) ctx.addIssue({ code: "custom", path: ["collegeName"], message: "Enter your college name" });
+};
+
+export const registrationSchema = registrationFields.superRefine(collegeRule);
+
+/** The public form's own check: the built-in fields plus answers to the extra questions it shows. */
+export const registrationFormSchema = (custom: CustomQuestion[]) => registrationFields.extend({ answers: answersSchema(custom) }).superRefine(collegeRule);
 
 export type RegistrationInput = z.input<typeof registrationSchema>;
 export type RegistrationData = z.output<typeof registrationSchema>;
+
+/** Answers to the extra questions from Admin → Forms; checked against the current form by the service. */
+export const answersInput = z.record(z.union([z.string().max(2000), z.array(z.string().max(200)).max(30), z.boolean(), z.null()])).default({});
+
+/**
+ * Admin correction of an application. The SJBIT/other-college choice decides the seat category, so it
+ * can't be edited here; the college name only applies to other colleges.
+ */
+export const registrationEditSchema = registrationFields
+  .pick({ fullName: true, email: true, phone: true, usn: true, department: true, yearOfStudy: true, heardFrom: true, awsExperience: true, interests: true, meetupIdentifier: true, accessibilityNeeds: true })
+  .extend({ collegeName: optionalText(150), answers: answersInput });
+export type RegistrationEditData = z.output<typeof registrationEditSchema>;
 
 export const statusLookupSchema = z.object({
   email: z.string().transform((v) => clean(v).toLowerCase()).pipe(z.string().email("Enter a valid email")),
@@ -288,3 +297,10 @@ export const volunteerSchema = z.object({
 });
 export type VolunteerFormInput = z.input<typeof volunteerSchema>;
 export type VolunteerFormData = z.output<typeof volunteerSchema>;
+export const volunteerFormSchema = (custom: CustomQuestion[]) => volunteerSchema.extend({ answers: answersSchema(custom) });
+
+/** Admin correction of a volunteer application (the 20-character minimum for "why" only applies to applicants). */
+export const volunteerEditSchema = volunteerSchema
+  .omit({ consent: true, website: true })
+  .extend({ reason: z.string().transform(clean).pipe(z.string().min(2, "Enter a reason").max(600, "Keep it under 600 characters")), answers: answersInput });
+export type VolunteerEditData = z.output<typeof volunteerEditSchema>;

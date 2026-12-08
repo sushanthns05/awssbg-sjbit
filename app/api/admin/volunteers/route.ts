@@ -12,7 +12,7 @@ export async function GET(req: NextRequest) {
     const get = (k: string) => sp.get(k)?.slice(0, 100) || undefined;
     const list = await listVolunteers({ q: get("q"), team: get("team"), year: get("year"), status: get("status"), availability: get("availability") });
     await audit(admin.email, "export.volunteers", "VolunteerApplication", "-", { rows: list.length });
-    return new Response(volunteersCsv(list), {
+    return new Response(await volunteersCsv(list), {
       headers: {
         "Content-Type": "text/csv; charset=utf-8",
         "Content-Disposition": `attachment; filename="volunteers-${new Date().toISOString().slice(0, 10)}.csv"`,

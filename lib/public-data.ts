@@ -19,6 +19,8 @@ import { listPlannedEvents } from "@/lib/services/planned-events";
 import { plannedEventDefaults, type PlannedEvent } from "@/content/planned-events";
 import { parseJson, siteUrl } from "@/lib/utils";
 import { buildIcs, googleCalendarUrl } from "@/lib/ics";
+import { emptyFormConfigs, readFormConfig, type FormConfigs } from "@/lib/forms/config";
+import { getFormConfigs } from "@/lib/services/forms";
 
 /**
  * Everything the public pages render. On the full server (Render) it comes straight from the
@@ -41,6 +43,8 @@ export type PublicSnapshot = {
   volunteerOpen: boolean;
   /** Tentative event roadmap (Admin → Planned events). */
   plannedEvents: PlannedEvent[];
+  /** Wording and extra questions of the registration and volunteer forms (Admin → Forms). Refreshed live in the browser. */
+  forms: FormConfigs;
 };
 
 const byOrder = <T extends { order: number; createdAt: Date }>(list: T[]) => [...list].sort((a, b) => a.order - b.order || +a.createdAt - +b.createdAt);
@@ -60,7 +64,7 @@ export async function snapshotFromDb(): Promise<PublicSnapshot> {
     store().listRecords("speakers"),
     store().listRecords("faqs"),
   ]);
-  const [volunteerOpen, plannedEvents] = await Promise.all([isVolunteeringOpen(), listPlannedEvents()]);
+  const [volunteerOpen, plannedEvents, forms] = await Promise.all([isVolunteeringOpen(), listPlannedEvents(), getFormConfigs()]);
   const eventIds = new Set(events.map((e) => e.id));
   return {
     events,
@@ -72,6 +76,7 @@ export async function snapshotFromDb(): Promise<PublicSnapshot> {
     showMeetup: computeShowMeetup(events),
     volunteerOpen,
     plannedEvents,
+    forms,
   };
 }
 
@@ -95,6 +100,10 @@ function snapshotFromFile(file: string): PublicSnapshot {
     showMeetup: d.showMeetup,
     volunteerOpen: d.volunteerOpen ?? true,
     plannedEvents: d.plannedEvents ?? plannedEventDefaults,
+    forms: {
+      registration: readFormConfig("registration", d.forms ? JSON.stringify(d.forms.registration) : null),
+      volunteer: readFormConfig("volunteer", d.forms ? JSON.stringify(d.forms.volunteer) : null),
+    },
   };
 }
 
@@ -181,7 +190,7 @@ function snapshotFromContent(): PublicSnapshot {
   const faqs: Faq[] = faqSeeds
     .filter((f) => !/TODO/.test(f.question + f.answer))
     .map((f, i) => ({ id: `faq-${i}`, question: f.question, answer: f.answer, category: f.category, order: i, published: true, createdAt: epoch, updatedAt: epoch }));
-  return { events, team, projects, agenda: [], speakers: [], faqs, showMeetup: computeShowMeetup(events), volunteerOpen: true, plannedEvents: plannedEventDefaults };
+  return { events, team, projects, agenda: [], speakers: [], faqs, showMeetup: computeShowMeetup(events), volunteerOpen: true, plannedEvents: plannedEventDefaults, forms: emptyFormConfigs() };
 }
 
 export const getPublicSnapshot = cache(async (): Promise<PublicSnapshot> => {

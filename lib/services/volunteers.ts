@@ -5,7 +5,10 @@ import { audit } from "@/lib/repo/audit";
 import { queueEmail } from "@/lib/email/outbox";
 import { volunteerReceivedEmail } from "@/lib/email/volunteer";
 import { toCsv } from "@/lib/csv";
-import { AVAILABILITY_LABELS, VOLUNTEER_STATUSES, VOLUNTEER_TEAM_LABELS, YEAR_LABELS, type VolunteerFormData, type VolunteerStatus } from "@/lib/validation";
+import { AVAILABILITY_LABELS, VOLUNTEER_STATUSES, VOLUNTEER_TEAM_LABELS, YEAR_LABELS, volunteerEditSchema, type VolunteerFormData, type VolunteerStatus } from "@/lib/validation";
+import type { VolunteerDetails } from "@/lib/data";
+import { answerColumns, answersSchema, mergeStoredAnswers, readStoredAnswers } from "@/lib/forms/config";
+import { checkSubmission, getFormConfig } from "@/lib/services/forms";
 
 /** Site setting that opens/closes volunteer applications ("true"/"false"). Open unless an admin closes it. */
 export const VOLUNTEER_OPEN_KEY = "volunteer.applicationsOpen";
@@ -20,8 +23,9 @@ export async function setVolunteeringOpen(open: boolean, actor: string) {
 }
 
 /** Saves a public volunteer application (one per email) and emails a confirmation (console without a provider). */
-export async function submitVolunteer(d: VolunteerFormData) {
+export async function submitVolunteer(d: VolunteerFormData, answers: unknown = {}) {
   if (!(await isVolunteeringOpen())) throw new AppError("CLOSED", "Volunteer applications are closed right now.");
+  const customAnswers = checkSubmission("volunteer", await getFormConfig("volunteer"), {}, answers);
   const v = await store().createVolunteer({
     name: d.name,
     email: d.email,
@@ -36,6 +40,7 @@ export async function submitVolunteer(d: VolunteerFormData) {
     skills: d.skills ?? null,
     link: d.link,
     reason: d.reason,
+    customAnswers,
     consentAt: new Date(),
     status: "NEW",
     notes: null,
@@ -75,10 +80,42 @@ export async function updateVolunteer(id: string, patch: { status?: VolunteerSta
   return v;
 }
 
-export function volunteersCsv(list: VolunteerApplication[]) {
+/** Saves an admin's corrections to a volunteer's answers (status and notes have their own form). */
+export async function editVolunteerDetails(id: string, input: unknown, actor: string) {
+  const v = await store().findRecord("volunteers", id);
+  if (!v) throw new AppError("NOT_FOUND", "Application not found");
+  const d = volunteerEditSchema.parse(input);
+  const cfg = await getFormConfig("volunteer");
+  const answers = answersSchema(cfg.custom, true).parse(d.answers);
+  const next: VolunteerDetails = {
+    name: d.name,
+    email: d.email,
+    phone: d.phone,
+    usn: d.usn,
+    college: d.college,
+    branch: d.branch,
+    year: d.year,
+    team: d.team,
+    subRole: d.subRole ?? null,
+    availability: d.availability,
+    skills: d.skills ?? null,
+    link: d.link,
+    reason: d.reason,
+    customAnswers: JSON.stringify(mergeStoredAnswers(readStoredAnswers(v.customAnswers), cfg.custom, answers)),
+  };
+  const changed = (Object.keys(next) as (keyof VolunteerDetails)[]).filter((k) => next[k] !== v[k]);
+  if (changed.length === 0) return { volunteer: v, changed };
+  const patch = Object.fromEntries(changed.map((k) => [k, next[k]])) as VolunteerDetails;
+  const saved = await store().updateVolunteerDetails(id, patch);
+  await audit(actor, "volunteer.edit", "VolunteerApplication", id, { fields: changed });
+  return { volunteer: saved, changed };
+}
+
+export async function volunteersCsv(list: VolunteerApplication[]) {
   const label = <T extends Record<string, string>>(map: T, k: string) => map[k as keyof T] ?? k;
+  const extra = answerColumns(list.map((v) => v.customAnswers), (await getFormConfig("volunteer")).custom);
   return toCsv(
-    ["Status", "Name", "Email", "Phone", "USN", "College", "Branch", "Year", "Team", "Sub-role", "Available on the day", "Skills", "Link", "Why", "Notes", "Applied at"],
+    ["Status", "Name", "Email", "Phone", "USN", "College", "Branch", "Year", "Team", "Sub-role", "Available on the day", "Skills", "Link", "Why", ...extra.headers, "Notes", "Applied at"],
     list.map((v) => [
       v.status,
       v.name,
@@ -94,6 +131,7 @@ export function volunteersCsv(list: VolunteerApplication[]) {
       v.skills,
       v.link,
       v.reason,
+      ...extra.cells(v.customAnswers),
       v.notes,
       v.createdAt,
     ]),
