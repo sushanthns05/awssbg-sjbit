@@ -55,6 +55,26 @@ export type NewRegistration = Omit<
 /** Fields an admin action may change directly (never status or seat counters). */
 export type RegistrationPatch = Partial<Pick<Registration, "meetupVerifiedAt" | "meetupVerifiedBy" | "reminderSentAt" | "notes" | "offerReminderSentAt">>;
 
+/** Personal details an admin may correct. Never status, seats, tokens or the SJBIT/other-college category. */
+export type RegistrationDetails = Partial<
+  Pick<
+    Registration,
+    | "fullName"
+    | "email"
+    | "phone"
+    | "usn"
+    | "collegeName"
+    | "department"
+    | "yearOfStudy"
+    | "heardFrom"
+    | "awsExperience"
+    | "interests"
+    | "meetupIdentifier"
+    | "accessibilityNeeds"
+    | "customAnswers"
+  >
+>;
+
 export type TeamMemberInput = Omit<TeamMember, Auto>;
 export type ProjectInput = Omit<Project, Auto>;
 export type AuditInput = Omit<AuditLog, "id" | "createdAt">;
@@ -72,6 +92,10 @@ export type RecordKinds = { agenda: AgendaItem; speakers: Speaker; faqs: Faq; vo
 export type RecordKind = keyof RecordKinds;
 export type RecordInput<K extends RecordKind> = Omit<RecordKinds[K], Auto>;
 export type VolunteerInput = RecordInput<"volunteers">;
+/** Answers an admin may correct on a volunteer application (not its status or notes). */
+export type VolunteerDetails = Partial<
+  Pick<VolunteerApplication, "name" | "email" | "phone" | "usn" | "college" | "branch" | "year" | "team" | "subRole" | "availability" | "skills" | "link" | "reason" | "customAnswers">
+>;
 
 /**
  * Everything the app stores. Two implementations: Prisma/SQLite (local dev + tests) and Firestore
@@ -102,6 +126,8 @@ export interface DataStore {
   listRegistrations(eventId: string): Promise<Registration[]>;
   countRegistrations(eventId: string): Promise<number>;
   updateRegistration(id: string, data: RegistrationPatch): Promise<RegistrationWithEvent>;
+  /** Corrects an applicant's details. Throws AppError("DUPLICATE") if the new email or USN is already used for the event. */
+  updateRegistrationDetails(id: string, data: RegistrationDetails): Promise<RegistrationWithEvent>;
   /**
    * The only way a status changes: validates the transition, takes/releases a seat atomically
    * (never exceeding capacity or quota) and detects concurrent edits.
@@ -161,6 +187,8 @@ export interface DataStore {
   countRecords(kind: RecordKind): Promise<number>;
   /** Creates a volunteer application. Throws AppError("DUPLICATE") if this email has already applied. */
   createVolunteer(data: VolunteerInput): Promise<VolunteerApplication>;
+  /** Corrects a volunteer's answers. Throws AppError("DUPLICATE") if the new email is used by another application. */
+  updateVolunteerDetails(id: string, data: VolunteerDetails): Promise<VolunteerApplication>;
 
   // Counters and site settings
   incrementCounter(key: string): Promise<void>;

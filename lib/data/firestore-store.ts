@@ -68,7 +68,8 @@ const keys = () => col("keys");
  */
 const ADDED_FIELDS: Record<string, Record<string, unknown>> = {
   events: { autoPromote: false, claimWindowMinutes: 120, selfRelease: false, noShowRelease: false, noShowReleaseAt: null, noShowReleasedAt: null },
-  registrations: { offeredAt: null, offerExpiresAt: null, offerNonce: null, offerReminderSentAt: null, releasedAt: null },
+  registrations: { offeredAt: null, offerExpiresAt: null, offerNonce: null, offerReminderSentAt: null, releasedAt: null, customAnswers: "[]" },
+  volunteers: { customAnswers: "[]" },
 };
 
 /** Snapshot → plain record with Firestore Timestamps turned back into Dates. */
@@ -76,6 +77,11 @@ function fromDoc<T>(snap: DocumentSnapshot): T {
   const out: Record<string, unknown> = { ...ADDED_FIELDS[snap.ref.parent.id.slice(PREFIX().length)], id: snap.id };
   for (const [k, v] of Object.entries(snap.data() ?? {})) out[k] = v instanceof Timestamp ? v.toDate() : v;
   return out as T;
+}
+
+/** Drops undefined values (Firestore rejects them in updates). */
+function defined<T extends Record<string, unknown>>(o: T): T {
+  return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
 }
 
 /** Strips `id` (it's the document id, not a field). */
@@ -250,6 +256,33 @@ export const firestoreStore: DataStore = {
     } catch {
       throw new AppError("NOT_FOUND", "Registration not found");
     }
+    return (await withEvent(await getOne<Registration>(ref)))!;
+  },
+
+  async updateRegistrationDetails(id, data) {
+    const ref = regs().doc(id);
+    const patch = defined(data);
+    await runTx(async (t) => {
+      const s = await t.get(ref);
+      if (!s.exists) throw new AppError("NOT_FOUND", "Registration not found");
+      const cur = fromDoc<Registration>(s);
+      const emailChanged = patch.email !== undefined && patch.email !== cur.email;
+      const usnChanged = "usn" in patch && (patch.usn ?? null) !== (cur.usn ?? null);
+      const emailKey = emailChanged ? keyId("reg-email", cur.eventId, patch.email!) : null;
+      const usnKey = usnChanged && patch.usn ? keyId("reg-usn", cur.eventId, patch.usn) : null;
+      // Reads first (Firestore transactions), then the key swaps and the update.
+      if (emailKey && (await keyTaken(t, emailKey, id))) throw new AppError("DUPLICATE", "Another application for this event already uses this email.");
+      if (usnKey && (await keyTaken(t, usnKey, id))) throw new AppError("DUPLICATE", "Another application for this event already uses this USN.");
+      if (emailKey) {
+        t.delete(keys().doc(keyId("reg-email", cur.eventId, cur.email)));
+        t.set(keys().doc(emailKey), { ownerId: id });
+      }
+      if (usnChanged) {
+        if (cur.usn) t.delete(keys().doc(keyId("reg-usn", cur.eventId, cur.usn)));
+        if (usnKey) t.set(keys().doc(usnKey), { ownerId: id });
+      }
+      t.update(ref, { ...patch, updatedAt: new Date() });
+    });
     return (await withEvent(await getOne<Registration>(ref)))!;
   },
 
@@ -498,6 +531,24 @@ export const firestoreStore: DataStore = {
       t.create(ref, rec);
     });
     return { id: ref.id, ...rec } as VolunteerApplication;
+  },
+  async updateVolunteerDetails(id, data) {
+    const ref = col("volunteers").doc(id);
+    const patch = defined(data);
+    await runTx(async (t) => {
+      const s = await t.get(ref);
+      if (!s.exists) throw new AppError("NOT_FOUND", "Application not found");
+      const oldEmail = String(s.get("email"));
+      const newKey = patch.email !== undefined && patch.email !== oldEmail ? keys().doc(keyId("volunteer-email", patch.email)) : null;
+      if (newKey) {
+        const taken = await t.get(newKey);
+        if (taken.exists && taken.get("ref") !== id) throw new AppError("DUPLICATE", "Another volunteer application already uses this email.");
+        t.delete(keys().doc(keyId("volunteer-email", oldEmail)));
+        t.set(newKey, { kind: "volunteer-email", ref: id });
+      }
+      t.update(ref, { ...patch, updatedAt: new Date() });
+    });
+    return (await getOne<VolunteerApplication>(ref))!;
   },
 
   /* ---------------- Counters & settings ---------------- */

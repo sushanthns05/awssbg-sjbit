@@ -85,6 +85,7 @@ model Registration {
   interests          String    @default("[]") // JSON string[]
   meetupIdentifier   String
   accessibilityNeeds String?
+  customAnswers      String    @default("[]") // JSON [{id,label,value}]: answers to questions added in Admin → Forms
   consentAt          DateTime
 
   applicationCode    String    @unique
@@ -260,6 +261,7 @@ model VolunteerApplication {
   skills       String?
   link         String? // portfolio / LinkedIn / GitHub
   reason       String
+  customAnswers String   @default("[]") // JSON [{id,label,value}]: answers to questions added in Admin → Forms
   consentAt    DateTime
   status       String   @default("NEW") // NEW | SHORTLISTED | ACCEPTED | REJECTED
   notes        String?

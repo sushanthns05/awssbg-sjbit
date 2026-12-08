@@ -93,6 +93,16 @@ export const prismaStore: DataStore = {
   listRegistrations: (eventId) => prisma.registration.findMany({ where: { eventId }, orderBy: { createdAt: "asc" } }),
   countRegistrations: (eventId) => prisma.registration.count({ where: { eventId } }),
   updateRegistration: (id, data) => prisma.registration.update({ where: { id }, data, ...withEvent }),
+  async updateRegistrationDetails(id, data) {
+    try {
+      return await prisma.registration.update({ where: { id }, data, ...withEvent });
+    } catch (e) {
+      if ((e as { code?: string }).code === "P2025") throw new AppError("NOT_FOUND", "Registration not found");
+      if (!isUniqueViolation(e)) throw e;
+      if (String(e.meta?.target ?? "").includes("usn")) throw new AppError("DUPLICATE", "Another application for this event already uses this USN.");
+      throw new AppError("DUPLICATE", "Another application for this event already uses this email.");
+    }
+  },
 
   transition(id, to, actor, opts) {
     return tx(async (t) => {
@@ -235,6 +245,15 @@ export const prismaStore: DataStore = {
       return await prisma.volunteerApplication.create({ data });
     } catch (e) {
       if (isUniqueViolation(e)) throw new AppError("DUPLICATE", "You've already applied with this email. We'll be in touch.");
+      throw e;
+    }
+  },
+  async updateVolunteerDetails(id, data) {
+    try {
+      return await prisma.volunteerApplication.update({ where: { id }, data });
+    } catch (e) {
+      if ((e as { code?: string }).code === "P2025") throw new AppError("NOT_FOUND", "Application not found");
+      if (isUniqueViolation(e)) throw new AppError("DUPLICATE", "Another volunteer application already uses this email.");
       throw e;
     }
   },
