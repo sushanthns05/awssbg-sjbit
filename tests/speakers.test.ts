@@ -28,9 +28,11 @@ describe("speaker photo upload", () => {
 describe("speakers", () => {
   beforeEach(wipe);
 
-  it("seeds the TODO placeholders unpublished, once", async () => {
-    expect(await seedSpeakers(speakerSeeds)).toBe(2);
-    expect(await seedSpeakers(speakerSeeds)).toBe(0);
+  it("seeds no placeholder speakers, and seeds given ones unpublished, once", async () => {
+    expect(speakerSeeds).toEqual([]);
+    const seeds = [{ name: "Seed Speaker", role: "Engineer", tags: [] }, { name: "Second Speaker", role: "Architect", tags: [] }];
+    expect(await seedSpeakers(seeds)).toBe(2);
+    expect(await seedSpeakers(seeds)).toBe(0);
     expect((await store().listRecords("speakers")).every((s) => !s.published)).toBe(true);
   });
 

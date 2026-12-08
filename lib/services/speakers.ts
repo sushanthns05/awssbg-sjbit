@@ -75,7 +75,7 @@ export async function deleteSpeaker(id: string, actor: string) {
   await audit(actor, "speaker.delete", "Speaker", id, { name: s.name, unlinkedSlots: linked.length });
 }
 
-/** Creates the unpublished TODO speaker entries if there are no speakers yet. */
+/** Creates the given speakers, unpublished, if there are no speakers yet. */
 export async function seedSpeakers(seeds: { name: string; role: string; organization?: string; bio?: string; talkTitle?: string; tags: string[]; featured?: boolean }[]) {
   if ((await store().countRecords("speakers")) > 0) return 0;
   for (const [i, s] of seeds.entries()) {

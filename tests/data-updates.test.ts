@@ -133,6 +133,28 @@ describe("one-time data updates", () => {
     expect(await store().listRecords("speakers")).toHaveLength(1);
   });
 
+  it("removes the TODO placeholder speakers but keeps real or published ones", async () => {
+    const base = { organization: null, photo: null, bio: null, talkTitle: null, tags: "[]", linkedin: null, github: null, featured: false, published: false };
+    await store().createRecord("speakers", { ...base, name: "TODO: Keynote speaker name", role: "TODO: role", featured: true, order: 0 });
+    const linked = await store().createRecord("speakers", { ...base, name: "TODO: Speaker name", role: "TODO: role", order: 1 });
+    await store().createRecord("speakers", { ...base, name: "TODO: shown on purpose", role: "Host", order: 2, published: true });
+    const ev = await store().createEvent({
+      slug: launchEvent.slug,
+      title: "Launch",
+      tagline: "t",
+      description: "d",
+      startsAt: new Date("2026-12-14T09:30:00+05:30"),
+      endsAt: new Date("2026-12-14T16:30:00+05:30"),
+      venue: "SJBIT",
+    });
+    await seedAgendaSkeleton(ev.id, launchAgendaSkeleton);
+    const slot = (await listAgenda(ev.id))[0]!;
+    await store().updateRecord("agenda", slot.id, { speakerId: linked.id, published: true });
+    await applyDataUpdates();
+    expect((await store().listRecords("speakers")).map((s) => s.name).sort()).toEqual(["TODO: shown on purpose", "Thejashree Chandrakumara"]);
+    expect((await store().findRecord("agenda", slot.id))!.speakerId).toBeNull();
+  });
+
   it("runs each update only once, so later admin changes stick", async () => {
     await oldSocialRoster();
     await applyDataUpdates();

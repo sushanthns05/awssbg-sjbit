@@ -5,6 +5,7 @@ import { agendaSkeletonKey } from "@/lib/services/agenda";
 import { launchAgendaSkeleton } from "@/content/agenda";
 import { launchEvent } from "@/content/launch-event";
 import { faqSeeds } from "@/content/faq";
+import { deleteSpeaker } from "@/lib/services/speakers";
 
 /**
  * One-time changes to live data, run by the seed on every deploy (Render runs the seed before each build).
@@ -162,6 +163,16 @@ export const dataUpdates: DataUpdate[] = [
         order: Math.max(-1, ...speakers.map((s) => s.order)) + 1,
         published: false,
       });
+    },
+  },
+  {
+    // Removes the "TODO" placeholder speaker drafts (asked for, 8 Dec 2026). Only unpublished speakers still
+    // named "TODO: …" are deleted, and they're unlinked from any agenda slot first.
+    id: "2026-12-08-remove-todo-speakers",
+    async run() {
+      for (const s of await store().listRecords("speakers")) {
+        if (!s.published && /^todo:/i.test(s.name.trim())) await deleteSpeaker(s.id, ACTOR);
+      }
     },
   },
 ];

@@ -64,7 +64,7 @@ async function main() {
     if (n) console.log(`  + ${n} draft agenda items`);
   }
 
-  // Speakers: two TODO placeholders, unpublished, so the section stays hidden until real ones are added.
+  // Speakers: none seeded (content/speakers.ts is empty); real ones are added in Admin → Speakers.
   {
     const { seedSpeakers } = await import("../lib/services/speakers");
     const n = await seedSpeakers(speakerSeeds);
