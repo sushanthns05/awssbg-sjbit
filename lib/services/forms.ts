@@ -36,7 +36,8 @@ export async function saveFormConfig(kind: FormKind, input: unknown, actor: stri
     questionsAdded: [...now].filter((id) => !was.has(id)).length,
     questionsRemoved: [...was].filter((id) => !now.has(id)).length,
     questions: next.custom.length,
-    fieldsReworded: Object.keys(next.fields).length,
+    fieldsEdited: Object.keys(next.fields).length,
+    fieldsDeleted: Object.values(next.fields).filter((f) => f.hidden).length,
   });
   return next;
 }

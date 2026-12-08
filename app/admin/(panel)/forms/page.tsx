@@ -16,7 +16,7 @@ export default async function FormsAdmin() {
     <>
       <AdminHeader
         title="Forms"
-        description="Reword the questions on the public registration and volunteer forms, change the choices, hide optional questions or add your own. Submitted answers are viewed and corrected on each application."
+        description="Reword the questions on the public registration and volunteer forms, change the choices, delete questions you don't need or add your own. Every change saves on its own. Submitted answers are viewed and corrected on each application."
       />
       <div className="space-y-6">
         {FORM_KINDS.map((kind) => (
