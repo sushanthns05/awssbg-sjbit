@@ -141,7 +141,32 @@ export const dataUpdates: DataUpdate[] = [
       }
     },
   },
+  {
+    // Speaker on hold (8 Dec 2026): not confirmed yet, so added UNPUBLISHED. Publish in Admin → Speakers once
+    // confirmed. Skipped if a speaker with this name already exists.
+    id: "2026-12-08-speaker-thejashree-on-hold",
+    async run() {
+      const db = store();
+      const speakers = await db.listRecords("speakers");
+      const key = (s: string) => s.toLowerCase().replace(/[^a-z]/g, "");
+      if (speakers.some((s) => key(s.name) === key(HELD_SPEAKER.name))) return;
+      await db.createRecord("speakers", {
+        ...HELD_SPEAKER,
+        photo: null,
+        bio: null,
+        talkTitle: null,
+        tags: "[]",
+        linkedin: null,
+        github: null,
+        featured: false,
+        order: Math.max(-1, ...speakers.map((s) => s.order)) + 1,
+        published: false,
+      });
+    },
+  },
 ];
+
+const HELD_SPEAKER = { name: "Thejashree Chandrakumara", role: "Solutions Architect", organization: "AWS" };
 
 const WAITLIST_FAQ_QUESTION = "What if seats are full?";
 const WAITLIST_FAQ_OLD_ANSWER =

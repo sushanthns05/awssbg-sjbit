@@ -119,6 +119,20 @@ describe("one-time data updates", () => {
     expect((await store().findRecord("faqs", edited.id))!.answer).toBe("Our own wording.");
   });
 
+  it("adds the speaker on hold unpublished, after existing speakers, and never twice", async () => {
+    const base = { organization: null, photo: null, bio: null, talkTitle: null, tags: "[]", linkedin: null, github: null, featured: false, published: false };
+    await store().createRecord("speakers", { ...base, name: "TODO: Speaker name", role: "TODO: role", order: 1 });
+    await applyDataUpdates();
+    const added = (await store().listRecords("speakers")).filter((s) => s.name === "Thejashree Chandrakumara");
+    expect(added).toHaveLength(1);
+    expect(added[0]).toMatchObject({ role: "Solutions Architect", organization: "AWS", published: false, featured: false, order: 2 });
+
+    await wipe();
+    await store().createRecord("speakers", { ...base, name: "Thejashree  Chandrakumara", role: "Solutions Architect", order: 0, published: true });
+    await applyDataUpdates();
+    expect(await store().listRecords("speakers")).toHaveLength(1);
+  });
+
   it("runs each update only once, so later admin changes stick", async () => {
     await oldSocialRoster();
     await applyDataUpdates();
