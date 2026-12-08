@@ -38,7 +38,8 @@ export function EditVolunteerDetails({ v, questions }: { v: EditableVolunteer; q
   const select = (name: keyof EditableVolunteer, label: string, values: readonly string[], labels: Record<string, string>) => (
     <label className="block text-sm">
       <span className="font-medium">{label}</span>
-      <select name={name} defaultValue={String(v[name])} className="field mt-1">
+      <select name={name} defaultValue={String(v[name] ?? "")} className="field mt-1">
+        {!v[name] && <option value="">—</option>}
         {values.map((x) => <option key={x} value={x}>{labels[x] ?? x}</option>)}
       </select>
     </label>

@@ -4,46 +4,51 @@ import { z } from "zod";
  * Admin-editable content of the public registration and volunteer forms (Admin → Forms).
  * Safe to import in the browser: no server code here.
  *
- * Built-in questions keep their meaning (check-in, emails and exports rely on them), so admins can only
- * reword them, and hide the optional ones. Admins can also add their own questions; answers to those are
- * stored with each submission together with the question's wording at the time.
+ * Built-in questions can be reworded. Most can also be deleted from the form (stored as `hidden`); the ones
+ * check-in, emails, seat categories and Meetup matching rely on are locked. Admins can also add their own
+ * questions; answers to those are stored with each submission together with the question's wording at the time.
  */
 
 export const FORM_KINDS = ["registration", "volunteer"] as const;
 export type FormKind = (typeof FORM_KINDS)[number];
 export const FORM_TITLES: Record<FormKind, string> = { registration: "Event registration", volunteer: "Volunteer application" };
 
-/** A built-in question as shipped. `text`: shows a placeholder box in the editor. */
-export type BuiltInField = { key: string; label: string; hint?: string; placeholder?: string; required: boolean; text: boolean };
+/**
+ * A built-in question as shipped. `required`: must be answered while it's on the form. `removable`: admins may
+ * delete it from the form (otherwise `locked` says why not). `text`: a typed answer, so it can have a placeholder.
+ */
+export type BuiltInField = { key: string; label: string; hint?: string; placeholder?: string; required: boolean; removable: boolean; locked?: string; text: boolean };
 
-const f = (key: string, label: string, opts: Partial<Omit<BuiltInField, "key" | "label">> = {}): BuiltInField => ({ key, label, required: true, text: true, ...opts });
+const f = (key: string, label: string, opts: Partial<Omit<BuiltInField, "key" | "label">> = {}): BuiltInField => ({ key, label, required: true, removable: true, text: true, ...opts });
+const locked = (why: string) => ({ removable: false, locked: why });
 
 export const BUILT_IN_FIELDS: Record<FormKind, BuiltInField[]> = {
   registration: [
-    f("fullName", "Full name"),
-    f("email", "Email (college or personal)"),
-    f("phone", "Phone / WhatsApp", { hint: "10-digit number, with +91 if you like" }),
+    f("fullName", "Full name", locked("Shown on the ticket and at check-in")),
+    f("email", "Email (college or personal)", locked("Tickets and updates are emailed here")),
+    f("phone", "Phone / WhatsApp", { hint: "10-digit number, with +91 if you like", ...locked("Needed to reach attendees") }),
     f("heardFrom", "How did you hear about us?", { text: false }),
-    f("collegeName", "College name", { placeholder: "e.g. RV College of Engineering" }),
-    f("usn", "USN", { hint: "e.g. 1JB23CS001" }),
+    f("collegeName", "College name", { placeholder: "e.g. RV College of Engineering", ...locked("Decides the seat category") }),
+    f("usn", "USN", { hint: "e.g. 1JB23CS001", ...locked("One application per USN") }),
     f("department", "Department / branch", { placeholder: "e.g. Computer Science" }),
     f("yearOfStudy", "Year of study", { text: false }),
     f("awsExperience", "Prior AWS experience", { text: false }),
     f("interests", "Areas of interest", { text: false }),
     f("meetupIdentifier", "Meetup profile name or email", {
       hint: "The name on your Meetup profile, or the email you signed up to Meetup with. Without a match you can't be confirmed.",
+      ...locked("Used to match Meetup RSVPs"),
     }),
     f("accessibilityNeeds", "Dietary or accessibility needs (optional)", { required: false }),
   ],
   volunteer: [
-    f("name", "Full name"),
-    f("email", "Email"),
-    f("phone", "Phone / WhatsApp"),
-    f("usn", "USN"),
-    f("college", "College"),
+    f("name", "Full name", locked("Needed to review the application")),
+    f("email", "Email", locked("Replies are emailed here")),
+    f("phone", "Phone / WhatsApp", locked("Needed to reach volunteers")),
+    f("usn", "USN", locked("Needed to identify the student")),
+    f("college", "College", locked("Needed to identify the student")),
     f("branch", "Branch", { placeholder: "e.g. ISE" }),
     f("year", "Year", { text: false }),
-    f("team", "Preferred team", { text: false }),
+    f("team", "Preferred team", { text: false, ...locked("Applications are sorted by team") }),
     f("subRole", "Sub-role you'd like (optional)", { required: false }),
     f("availability", "Are you available on the event day?", { text: false }),
     f("skills", "Skills (optional)", { required: false, hint: "Tools, design, writing, anchoring, logistics… anything useful." }),
@@ -112,7 +117,9 @@ export const customQuestionSchema = z
   .transform((q) => ({ ...q, options: q.type === "choice" || q.type === "multi" ? q.options : [] }));
 export type CustomQuestion = z.output<typeof customQuestionSchema>;
 
-const fieldOverride = z.object({ label: optLine(200), hint: optLine(300), placeholder: optLine(120), hidden: z.boolean().optional() });
+/** Like optLine, but an empty string is kept: it means "no help text / placeholder" rather than "use the default". */
+const keepLine = (max: number) => z.union([z.undefined(), line(max)]);
+const fieldOverride = z.object({ label: optLine(200), hint: keepLine(300), placeholder: keepLine(120), hidden: z.boolean().optional() });
 export type FieldOverride = z.output<typeof fieldOverride>;
 
 export const formConfigSchema = z.object({
@@ -126,7 +133,7 @@ export type FormConfigs = Record<FormKind, FormConfig>;
 export const emptyFormConfig = (): FormConfig => ({ fields: {}, options: {}, custom: [] });
 export const emptyFormConfigs = (): FormConfigs => ({ registration: emptyFormConfig(), volunteer: emptyFormConfig() });
 
-/** Checks a config for one form: only that form's built-in keys, only hides optional fields, unique question ids. */
+/** Checks a config for one form: only that form's built-in keys, only deletes removable ones, unique question ids. */
 export function parseFormConfig(kind: FormKind, input: unknown): FormConfig {
   const cfg = formConfigSchema.parse(input);
   const known = new Map(BUILT_IN_FIELDS[kind].map((b) => [b.key, b]));
@@ -134,7 +141,7 @@ export function parseFormConfig(kind: FormKind, input: unknown): FormConfig {
   for (const [key, o] of Object.entries(cfg.fields)) {
     const b = known.get(key);
     if (!b) continue;
-    const clean: FieldOverride = { label: o.label, hint: o.hint, placeholder: b.text ? o.placeholder : undefined, hidden: !b.required && o.hidden ? true : undefined };
+    const clean: FieldOverride = { label: o.label, hint: o.hint, placeholder: b.text ? o.placeholder : undefined, hidden: b.removable && o.hidden ? true : undefined };
     if (Object.values(clean).some((v) => v !== undefined)) fields[key] = clean;
   }
   const ids = cfg.custom.map((q) => q.id);
@@ -158,9 +165,10 @@ export function fieldText(kind: FormKind, cfg: FormConfig | undefined, key: stri
   const o = cfg?.fields[key] ?? {};
   return {
     label: o.label ?? b?.label ?? key,
-    hint: o.hint ?? b?.hint,
-    placeholder: o.placeholder ?? b?.placeholder,
-    hidden: !!(o.hidden && b && !b.required),
+    hint: o.hint !== undefined ? o.hint || undefined : b?.hint,
+    placeholder: o.placeholder !== undefined ? o.placeholder || undefined : b?.placeholder,
+    /** Deleted from the form in admin. */
+    hidden: !!(o.hidden && b?.removable),
     /** True when the label was changed in admin (some defaults depend on context, e.g. SJBIT vs other college). */
     customLabel: o.label !== undefined,
     customHint: o.hint !== undefined,
@@ -168,6 +176,9 @@ export function fieldText(kind: FormKind, cfg: FormConfig | undefined, key: stri
 }
 
 export const optionsFor = (cfg: FormConfig | undefined, list: OptionList): string[] => cfg?.options[list] ?? DEFAULT_OPTIONS[list];
+
+/** Built-in questions deleted from a form in admin. */
+export const deletedFields = (kind: FormKind, cfg: FormConfig | undefined) => new Set(BUILT_IN_FIELDS[kind].filter((b) => fieldText(kind, cfg, b.key).hidden).map((b) => b.key));
 
 /* ------------------------------------------------------------------ */
 /* Answers to custom questions                                         */

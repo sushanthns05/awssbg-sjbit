@@ -28,7 +28,7 @@ export function VolunteerForm({ eventDay }: { eventDay: string | null }) {
   const cfg = useFormConfig("volunteer");
   const t = (key: string) => fieldText("volunteer", cfg, key);
   // Rebuilt only when the form's content changes (Admin → Forms), so the check always matches what's shown.
-  const resolver = useMemo(() => zodResolver(volunteerFormSchema(cfg.custom)) as unknown as Resolver<FormIn, unknown, FormOut>, [cfg]);
+  const resolver = useMemo(() => zodResolver(volunteerFormSchema(cfg)) as unknown as Resolver<FormIn, unknown, FormOut>, [cfg]);
   const { register, handleSubmit, formState, watch, getValues, setError } = useForm<FormIn, unknown, FormOut>({
     resolver,
     defaultValues: { college: site.college, consent: false as unknown as true },
@@ -91,15 +91,19 @@ export function VolunteerForm({ eventDay }: { eventDay: string | null }) {
           <Field label={t("college").label} hint={t("college").hint} htmlFor="v-college" error={e.college?.message} required>
             <input id="v-college" className="field" autoComplete="organization" placeholder={t("college").placeholder} aria-invalid={!!e.college} aria-describedby={describe("v-college", e.college, !!t("college").hint)} {...register("college")} />
           </Field>
+          {!t("branch").hidden && (
           <Field label={t("branch").label} hint={t("branch").hint} htmlFor="v-branch" error={e.branch?.message} required>
             <input id="v-branch" className="field" placeholder={t("branch").placeholder} aria-invalid={!!e.branch} aria-describedby={describe("v-branch", e.branch, !!t("branch").hint)} {...register("branch")} />
           </Field>
+          )}
+          {!t("year").hidden && (
           <Field label={t("year").label} hint={t("year").hint} htmlFor="v-year" error={e.year?.message} required>
             <select id="v-year" className="field" defaultValue="" aria-invalid={!!e.year} aria-describedby={describe("v-year", e.year)} {...register("year")}>
               <option value="" disabled>Choose…</option>
               {YEARS.map((y) => <option key={y} value={y}>{YEAR_LABELS[y]}</option>)}
             </select>
           </Field>
+          )}
         </div>
       </fieldset>
 
@@ -130,6 +134,7 @@ export function VolunteerForm({ eventDay }: { eventDay: string | null }) {
             </Field>
           );
         })()}
+        {!t("availability").hidden && (
         <div>
           <p id="v-availability-label" className="mb-2 text-sm font-medium">
             {t("availability").customLabel ? t("availability").label : `Are you available on the event day${eventDay ? ` (${eventDay})` : ""}?`}
@@ -146,6 +151,7 @@ export function VolunteerForm({ eventDay }: { eventDay: string | null }) {
           </div>
           {e.availability && <p id="v-availability-error" role="alert" className="mt-1.5 text-xs font-medium text-red-600 dark:text-red-400">{e.availability.message}</p>}
         </div>
+        )}
         {!t("skills").hidden && (
           <Field label={t("skills").label} htmlFor="v-skills" error={e.skills?.message} hint={t("skills").hint}>
             <textarea id="v-skills" rows={3} maxLength={400} className="field resize-y" placeholder={t("skills").placeholder} aria-describedby={describe("v-skills", e.skills, !!t("skills").hint)} {...register("skills")} />
@@ -156,6 +162,7 @@ export function VolunteerForm({ eventDay }: { eventDay: string | null }) {
             <input id="v-link" type="url" className="field" placeholder={t("link").placeholder} aria-invalid={!!e.link} aria-describedby={describe("v-link", e.link, !!t("link").hint)} {...register("link")} />
           </Field>
         )}
+        {!t("reason").hidden && (
         <Field
           label={t("reason").label}
           htmlFor="v-reason"
@@ -165,6 +172,7 @@ export function VolunteerForm({ eventDay }: { eventDay: string | null }) {
         >
           <textarea id="v-reason" rows={4} maxLength={REASON_MAX} className="field resize-y" placeholder={t("reason").placeholder} aria-invalid={!!e.reason} aria-describedby={describe("v-reason", e.reason, true)} {...register("reason")} />
         </Field>
+        )}
         <CustomQuestions questions={cfg.custom} register={register as never} errors={e.answers as never} idPrefix="v" />
       </fieldset>
 

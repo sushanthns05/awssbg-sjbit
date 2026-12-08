@@ -72,7 +72,7 @@ export default async function VolunteersAdmin({ searchParams }: { searchParams: 
                 <summary className="flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-1">
                   <span className="font-medium">{v.name}</span>
                   <span className="text-sm text-muted">{VOLUNTEER_TEAM_LABELS[v.team as keyof typeof VOLUNTEER_TEAM_LABELS] ?? v.team}{v.subRole ? ` · ${v.subRole}` : ""}</span>
-                  <span className="text-xs text-muted">{YEAR_LABELS[v.year as keyof typeof YEAR_LABELS] ?? v.year} · {v.branch} · available: {AVAILABILITY_LABELS[v.availability as keyof typeof AVAILABILITY_LABELS] ?? v.availability}</span>
+                  <span className="text-xs text-muted">{[YEAR_LABELS[v.year as keyof typeof YEAR_LABELS] ?? v.year, v.branch, v.availability && `available: ${AVAILABILITY_LABELS[v.availability as keyof typeof AVAILABILITY_LABELS] ?? v.availability}`].filter(Boolean).join(" · ")}</span>
                   <span className="ml-auto flex items-center gap-2">
                     <span className="text-xs text-muted">{formatShortDate(v.createdAt)}</span>
                     <Badge tone={STATUS_TONE[v.status as keyof typeof STATUS_TONE] ?? "neutral"}>{v.status[0] + v.status.slice(1).toLowerCase()}</Badge>

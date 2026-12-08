@@ -91,6 +91,6 @@ export async function registrationStats(eventId: string) {
 
 export async function distinctFilters(eventId: string) {
   const rows = await store().listRegistrations(eventId);
-  const uniq = (v: string[]) => [...new Set(v)].sort();
+  const uniq = (v: string[]) => [...new Set(v.filter(Boolean))].sort();
   return { colleges: uniq(rows.map((r) => r.collegeName)), years: uniq(rows.map((r) => r.yearOfStudy)) };
 }

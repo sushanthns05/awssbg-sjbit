@@ -59,7 +59,7 @@ export default async function RegistrationDetail({ params }: { params: Promise<{
             {rows.map(([k, v]) => (
               <div key={k} className="contents">
                 <dt className="text-muted">{k}</dt>
-                <dd className="break-words">{v}</dd>
+                <dd className="break-words">{v === "" || v == null ? "—" : v}</dd>
               </div>
             ))}
           </dl>

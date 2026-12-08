@@ -2,7 +2,7 @@ import { z } from "zod";
 import { projectTags } from "@/content/projects";
 import { FAQ_CATEGORIES } from "@/content/faq";
 import { AGENDA_TYPES } from "@/lib/domain/agenda";
-import { answersSchema, DEFAULT_OPTIONS, type CustomQuestion } from "@/lib/forms/config";
+import { answersSchema, DEFAULT_OPTIONS, deletedFields, type FormConfig } from "@/lib/forms/config";
 
 /** Trim and strip control characters (keeps newlines and tabs for free text). */
 const clean = (v: string) => v.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim();
@@ -76,13 +76,28 @@ const collegeRule = (v: { isSjbit: boolean; collegeName?: string }, ctx: z.Refin
   if (!v.isSjbit && (!v.collegeName || v.collegeName.length < 2)) ctx.addIssue({ code: "custom", path: ["collegeName"], message: "Enter your college name" });
 };
 
-export const registrationSchema = registrationFields.superRefine(collegeRule);
+/** A question deleted in Admin → Forms: whatever arrives is ignored. */
+const dropped = z.unknown().optional().transform((): undefined => undefined);
+// Typed as adding nothing, so the fields keep their types; the result types below say which may be missing.
+const dropFields = (keys: Iterable<string>) => Object.fromEntries([...keys].map((k) => [k, dropped])) as Record<never, z.ZodTypeAny>;
+/** For admin corrections: a blank answer to a question that can be deleted from the form is allowed. */
+const blankOk = <T extends z.ZodTypeAny>(s: T) => z.preprocess((v) => (v === "" || v === null ? undefined : v), s.optional());
 
-/** The public form's own check: the built-in fields plus answers to the extra questions it shows. */
-export const registrationFormSchema = (custom: CustomQuestion[]) => registrationFields.extend({ answers: answersSchema(custom) }).superRefine(collegeRule);
+/** Questions admins may delete from the registration form; stored as "" (or "[]") when missing. */
+type RegistrationOptional = "heardFrom" | "department" | "yearOfStudy" | "awsExperience" | "interests" | "accessibilityNeeds";
+type RegistrationFull = z.output<typeof registrationFields>;
+export type RegistrationInput = z.input<typeof registrationFields>;
+export type RegistrationData = Omit<RegistrationFull, RegistrationOptional> & Partial<Pick<RegistrationFull, RegistrationOptional>>;
 
-export type RegistrationInput = z.input<typeof registrationSchema>;
-export type RegistrationData = z.output<typeof registrationSchema>;
+/** The registration check for the form as configured: questions deleted in Admin → Forms aren't required. */
+export function registrationSchemaFor(cfg?: FormConfig): z.ZodType<RegistrationData, z.ZodTypeDef, RegistrationInput> {
+  return registrationFields.extend(dropFields(deletedFields("registration", cfg))).superRefine(collegeRule) as never;
+}
+export const registrationSchema = registrationSchemaFor();
+
+/** The public form's own check: the questions it shows plus answers to its extra questions. */
+export const registrationFormSchema = (cfg: FormConfig) =>
+  registrationFields.extend({ ...dropFields(deletedFields("registration", cfg)), answers: answersSchema(cfg.custom) }).superRefine(collegeRule);
 
 /** Answers to the extra questions from Admin → Forms; checked against the current form by the service. */
 export const answersInput = z.record(z.union([z.string().max(2000), z.array(z.string().max(200)).max(30), z.boolean(), z.null()])).default({});
@@ -91,9 +106,15 @@ export const answersInput = z.record(z.union([z.string().max(2000), z.array(z.st
  * Admin correction of an application. The SJBIT/other-college choice decides the seat category, so it
  * can't be edited here; the college name only applies to other colleges.
  */
-export const registrationEditSchema = registrationFields
-  .pick({ fullName: true, email: true, phone: true, usn: true, department: true, yearOfStudy: true, heardFrom: true, awsExperience: true, interests: true, meetupIdentifier: true, accessibilityNeeds: true })
-  .extend({ collegeName: optionalText(150), answers: answersInput });
+export const registrationEditSchema = registrationFields.pick({ fullName: true, email: true, phone: true, usn: true, meetupIdentifier: true, accessibilityNeeds: true }).extend({
+  department: blankOk(text(2, 100)),
+  yearOfStudy: blankOk(z.enum(YEARS)),
+  heardFrom: blankOk(z.string().transform(clean).pipe(z.string().max(80))),
+  awsExperience: blankOk(z.enum(EXPERIENCE)),
+  interests: z.array(z.string().max(80)).max(30).default([]),
+  collegeName: optionalText(150),
+  answers: answersInput,
+});
 export type RegistrationEditData = z.output<typeof registrationEditSchema>;
 
 export const statusLookupSchema = z.object({
@@ -271,7 +292,7 @@ export const AVAILABILITY_LABELS: Record<(typeof AVAILABILITY)[number], string> 
 export const VOLUNTEER_STATUSES = ["NEW", "SHORTLISTED", "ACCEPTED", "REJECTED"] as const;
 export type VolunteerStatus = (typeof VOLUNTEER_STATUSES)[number];
 
-export const volunteerSchema = z.object({
+const volunteerFields = z.object({
   name: z.string().transform(clean).pipe(z.string().min(2, "Enter your name").max(100)),
   email: z.string().transform((v) => clean(v).toLowerCase()).pipe(z.string().email("Enter a valid email").max(254)),
   phone: z
@@ -295,12 +316,25 @@ export const volunteerSchema = z.object({
   /** Honeypot: real users never see or fill this. */
   website: z.string().max(200).optional(),
 });
-export type VolunteerFormInput = z.input<typeof volunteerSchema>;
-export type VolunteerFormData = z.output<typeof volunteerSchema>;
-export const volunteerFormSchema = (custom: CustomQuestion[]) => volunteerSchema.extend({ answers: answersSchema(custom) });
+/** Questions admins may delete from the volunteer form; stored as "" (or null) when missing. */
+type VolunteerOptional = "branch" | "year" | "subRole" | "availability" | "skills" | "link" | "reason";
+type VolunteerFull = z.output<typeof volunteerFields>;
+export type VolunteerFormInput = z.input<typeof volunteerFields>;
+export type VolunteerFormData = Omit<VolunteerFull, VolunteerOptional> & Partial<Pick<VolunteerFull, VolunteerOptional>>;
+
+/** The volunteer check for the form as configured: questions deleted in Admin → Forms aren't required. */
+export function volunteerSchemaFor(cfg?: FormConfig): z.ZodType<VolunteerFormData, z.ZodTypeDef, VolunteerFormInput> {
+  return volunteerFields.extend(dropFields(deletedFields("volunteer", cfg))) as never;
+}
+export const volunteerSchema = volunteerSchemaFor();
+export const volunteerFormSchema = (cfg: FormConfig) => volunteerFields.extend({ ...dropFields(deletedFields("volunteer", cfg)), answers: answersSchema(cfg.custom) });
 
 /** Admin correction of a volunteer application (the 20-character minimum for "why" only applies to applicants). */
-export const volunteerEditSchema = volunteerSchema
-  .omit({ consent: true, website: true })
-  .extend({ reason: z.string().transform(clean).pipe(z.string().min(2, "Enter a reason").max(600, "Keep it under 600 characters")), answers: answersInput });
+export const volunteerEditSchema = volunteerFields.omit({ consent: true, website: true }).extend({
+  branch: blankOk(z.string().transform(clean).pipe(z.string().min(2, "Enter the branch").max(100))),
+  year: blankOk(z.enum(YEARS)),
+  availability: blankOk(z.enum(AVAILABILITY)),
+  reason: blankOk(z.string().transform(clean).pipe(z.string().max(600, "Keep it under 600 characters"))),
+  answers: answersInput,
+});
 export type VolunteerEditData = z.output<typeof volunteerEditSchema>;

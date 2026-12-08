@@ -75,18 +75,21 @@ export function EditRegistrationDetails({ r, heardFromOptions, interestOptions, 
         <label className="block text-sm">
           <span className="font-medium">Year of study</span>
           <select name="yearOfStudy" defaultValue={r.yearOfStudy} className="field mt-1">
+            {!r.yearOfStudy && <option value="">—</option>}
             {YEARS.map((y) => <option key={y} value={y}>{YEAR_LABELS[y]}</option>)}
           </select>
         </label>
         <label className="block text-sm">
           <span className="font-medium">Heard from</span>
           <select name="heardFrom" defaultValue={r.heardFrom} className="field mt-1">
+            {!r.heardFrom && <option value="">—</option>}
             {withCurrent(heardFromOptions, [r.heardFrom]).map((h) => <option key={h} value={h}>{h}</option>)}
           </select>
         </label>
         <label className="block text-sm">
           <span className="font-medium">AWS experience</span>
           <select name="awsExperience" defaultValue={r.awsExperience} className="field mt-1">
+            {!r.awsExperience && <option value="">—</option>}
             {EXPERIENCE.map((x) => <option key={x} value={x}>{EXPERIENCE_LABELS[x]}</option>)}
           </select>
         </label>
