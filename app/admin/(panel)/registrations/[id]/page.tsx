@@ -11,6 +11,9 @@ import { parseJson } from "@/lib/utils";
 import { AdminHeader, Panel } from "@/components/admin/ui";
 import { Badge } from "@/components/ui/badge";
 import { RegistrationActions } from "./actions-panel";
+import { EditRegistrationDetails } from "./edit-details";
+import { answerText, optionsFor, readStoredAnswers } from "@/lib/forms/config";
+import { getFormConfig } from "@/lib/services/forms";
 import { site } from "@/content/site";
 
 export default async function RegistrationDetail({ params }: { params: Promise<{ id: string }> }) {
@@ -18,7 +21,9 @@ export default async function RegistrationDetail({ params }: { params: Promise<{
   const reg = await findRegistration((await params).id);
   if (!reg) notFound();
   const status = reg.status as Status;
-  const history = await listAuditFor("Registration", reg.id, 50);
+  const [history, form] = await Promise.all([listAuditFor("Registration", reg.id, 50), getFormConfig("registration")]);
+  const answers = readStoredAnswers(reg.customAnswers);
+  const interests = parseJson<string[]>(reg.interests, []);
 
   const rows: [string, React.ReactNode][] = [
     ["Email", reg.email],
@@ -30,10 +35,11 @@ export default async function RegistrationDetail({ params }: { params: Promise<{
     ["Year", YEAR_LABELS[reg.yearOfStudy as keyof typeof YEAR_LABELS] ?? reg.yearOfStudy],
     ["Heard from", reg.heardFrom],
     ["AWS experience", EXPERIENCE_LABELS[reg.awsExperience as keyof typeof EXPERIENCE_LABELS] ?? reg.awsExperience],
-    ["Interests", parseJson<string[]>(reg.interests, []).join(", ")],
+    ["Interests", interests.join(", ")],
     ["Meetup identifier", reg.meetupIdentifier],
     ["Meetup verified", reg.meetupVerifiedAt ? `${formatDateTime(reg.meetupVerifiedAt)} by ${reg.meetupVerifiedBy}` : "No"],
     ["Dietary / accessibility", reg.accessibilityNeeds ?? "—"],
+    ...answers.map((a): [string, React.ReactNode] => [a.label, answerText(a.value)]),
     ["Applied", formatDateTime(reg.createdAt)],
     ["Approved", reg.approvedAt ? formatDateTime(reg.approvedAt) : "—"],
     ["Confirmed", reg.confirmedAt ? formatDateTime(reg.confirmedAt) : "—"],
@@ -58,6 +64,35 @@ export default async function RegistrationDetail({ params }: { params: Promise<{
             ))}
           </dl>
           {reg.statusReason && <p className="mt-4 rounded-lg bg-fg/5 p-3 text-sm">Last reason: {reg.statusReason}</p>}
+          {admin.role === "SUPERADMIN" && (
+            <details className="mt-6 rounded-xl border border-line p-4">
+              <summary className="cursor-pointer text-sm font-medium">Edit details</summary>
+              <div className="mt-4">
+                <EditRegistrationDetails
+                  r={{
+                    id: reg.id,
+                    fullName: reg.fullName,
+                    email: reg.email,
+                    phone: reg.phone,
+                    usn: reg.usn,
+                    collegeName: reg.collegeName,
+                    sjbit: reg.seatCategory === "SJBIT",
+                    department: reg.department,
+                    yearOfStudy: reg.yearOfStudy,
+                    heardFrom: reg.heardFrom,
+                    awsExperience: reg.awsExperience,
+                    interests,
+                    meetupIdentifier: reg.meetupIdentifier,
+                    accessibilityNeeds: reg.accessibilityNeeds,
+                    answers,
+                  }}
+                  heardFromOptions={optionsFor(form, "heardFrom")}
+                  interestOptions={optionsFor(form, "interests")}
+                  questions={form.custom}
+                />
+              </div>
+            </details>
+          )}
         </Panel>
         <div className="space-y-6">
           {admin.role === "SUPERADMIN" ? (

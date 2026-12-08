@@ -7,6 +7,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatShortDate } from "@/lib/format";
 import { VolunteerRowForm } from "./volunteer-row-form";
+import { EditVolunteerDetails } from "./edit-volunteer";
+import { answerText, readStoredAnswers } from "@/lib/forms/config";
+import { getFormConfig } from "@/lib/services/forms";
 
 type SP = { q?: string; team?: string; year?: string; status?: string; availability?: string };
 const STATUS_TONE = { NEW: "info", SHORTLISTED: "warn", ACCEPTED: "success", REJECTED: "neutral" } as const;
@@ -22,7 +25,7 @@ export default async function VolunteersAdmin({ searchParams }: { searchParams: 
     status: pick(VOLUNTEER_STATUSES, sp.status),
     availability: pick(AVAILABILITY, sp.availability),
   };
-  const [list, all, open] = await Promise.all([listVolunteers(filters), listVolunteers(), isVolunteeringOpen()]);
+  const [list, all, open, form] = await Promise.all([listVolunteers(filters), listVolunteers(), isVolunteeringOpen(), getFormConfig("volunteer")]);
   const qs = new URLSearchParams(Object.entries(filters).filter(([, v]) => v) as [string, string][]).toString();
   const count = (status: string) => all.filter((v) => v.status === status).length;
 
@@ -95,10 +98,41 @@ export default async function VolunteersAdmin({ searchParams }: { searchParams: 
                     <dt className="text-xs text-muted">Why they want to volunteer</dt>
                     <dd className="whitespace-pre-line">{v.reason}</dd>
                   </div>
+                  {readStoredAnswers(v.customAnswers).map((a) => (
+                    <div key={a.id} className="sm:col-span-2">
+                      <dt className="text-xs text-muted">{a.label}</dt>
+                      <dd className="whitespace-pre-line">{answerText(a.value)}</dd>
+                    </div>
+                  ))}
                 </dl>
                 <div className="mt-4 border-t border-line pt-4">
                   <VolunteerRowForm id={v.id} status={v.status} notes={v.notes} />
                 </div>
+                <details className="mt-4 rounded-xl border border-line p-3">
+                  <summary className="cursor-pointer text-sm font-medium">Edit details</summary>
+                  <div className="mt-4">
+                    <EditVolunteerDetails
+                      v={{
+                        id: v.id,
+                        name: v.name,
+                        email: v.email,
+                        phone: v.phone,
+                        usn: v.usn,
+                        college: v.college,
+                        branch: v.branch,
+                        year: v.year,
+                        team: v.team,
+                        subRole: v.subRole,
+                        availability: v.availability,
+                        skills: v.skills,
+                        link: v.link,
+                        reason: v.reason,
+                        answers: readStoredAnswers(v.customAnswers),
+                      }}
+                      questions={form.custom}
+                    />
+                  </div>
+                </details>
               </details>
             ))}
           </div>

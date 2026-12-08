@@ -13,12 +13,15 @@ import * as faqService from "@/lib/services/faq";
 import * as plannedEventService from "@/lib/services/planned-events";
 import * as agendaService from "@/lib/services/agenda";
 import * as speakerService from "@/lib/services/speakers";
+import * as formService from "@/lib/services/forms";
+import { FORM_KINDS, FORM_TITLES } from "@/lib/forms/config";
 import {
   bulkApproveFirstN,
   promoteNextFromWaitlist,
   bulkChange,
   changeStatus,
   clearMeetupVerification,
+  editRegistrationDetails,
   eraseRegistration,
   markMeetupVerified,
   resendStatusEmail,
@@ -112,6 +115,17 @@ export async function resendEmailAction(id: string) {
     const admin = await requireAdmin("SUPERADMIN");
     await resendStatusEmail(id, admin.email);
   }, "Email re-sent");
+}
+
+/** Corrects what an applicant submitted (Edit details on the application page). */
+export async function editRegistrationAction(id: string, input: unknown) {
+  return run(
+    async () => {
+      const admin = await requireAdmin("SUPERADMIN");
+      return (await editRegistrationDetails(z.string().max(64).parse(id), input, admin.email)).changed.length;
+    },
+    (n) => (n ? `Saved ${n} change${n === 1 ? "" : "s"}` : "Nothing changed"),
+  );
 }
 
 export async function notesAction(id: string, notes: string) {
@@ -522,6 +536,28 @@ export async function updateVolunteerAction(id: string, fd: FormData) {
       .parse({ status: str(fd, "status"), notes: str(fd, "notes") });
     await volunteerService.updateVolunteer(z.string().max(64).parse(id), d, admin.email);
   }, "Saved");
+}
+
+export async function editVolunteerAction(id: string, input: unknown) {
+  return run(
+    async () => {
+      const admin = await requireAdmin("SUPERADMIN");
+      return (await volunteerService.editVolunteerDetails(z.string().max(64).parse(id), input, admin.email)).changed.length;
+    },
+    (n) => (n ? `Saved ${n} change${n === 1 ? "" : "s"}` : "Nothing changed"),
+  );
+}
+
+/* --------------------------------- Forms --------------------------------- */
+
+/** Saves the wording, choices and extra questions of a public form. Takes effect on the live form within a minute. */
+export async function saveFormConfigAction(kind: string, input: unknown) {
+  return run(async () => {
+    const admin = await requireAdmin("SUPERADMIN");
+    const k = z.enum(FORM_KINDS).parse(kind);
+    await formService.saveFormConfig(k, input, admin.email);
+    return FORM_TITLES[k];
+  }, (title) => `${title} form saved`);
 }
 
 /* ---------------------------- Planned events ----------------------------- */
