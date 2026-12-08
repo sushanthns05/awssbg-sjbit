@@ -133,6 +133,14 @@ The logic sits behind a `MeetupVerifier` interface ([`lib/meetup/verifier.ts`](l
 
 Superadmins can permanently delete registrations: one at a time (applicant page → *Delete personal data*) or in bulk (select rows → **Delete**). The seat is freed, and the audit log keeps only the application code. Meetup offers no API to remove RSVPs, so after deleting, the dashboard lists each person's Meetup name with a link to Meetup. Remove them there by hand (event → *Attendees* → *Remove*).
 
+### Form questions and corrections
+
+**Admin → Forms** (superadmins) edits the public registration and volunteer forms without a deploy: reword any question (label, help text, placeholder), hide optional ones, change the *How did you hear about us?* and *Areas of interest* choices, and add up to 15 extra questions (short answer, paragraph, one choice or several choices; required or not). Open forms pick up changes within a minute. Built-in questions can't be removed, because check-in, emails and exports rely on them. Settings live in the site settings `form.registration` and `form.volunteer`.
+
+Answers to extra questions are stored on each submission with the question's wording at the time (`customAnswers`), shown on the applicant page and the volunteer list, and exported as one CSV column per question. Removing a question keeps the answers already given.
+
+To correct what someone submitted, open **Edit details** on the applicant page or under a volunteer. Status, seat, ticket and the SJBIT/other-college category don't change; a new email or USN is checked against the one-per-event rule, and the audit log records which fields changed (not the values).
+
 ### Scheduled jobs
 
 `GET /api/cron` with `Authorization: Bearer $CRON_SECRET` sends reminders, releases expired approvals and runs the waitlist job. [`.github/workflows/cron.yml`](.github/workflows/cron.yml) calls it hourly. Superadmins can also run it from the dashboard (*Maintenance*).
@@ -253,7 +261,7 @@ Everything below is a `TODO` placeholder today. Sections with nothing published 
 **Launch Event content**
 
 - [ ] **Agenda** (Admin → Agenda): eight draft slots were seeded (1:30–4:30 PM IST) with `TODO` titles. Replace the titles and descriptions (Opening, Session 1, Session 2, Closing, check-in process, networking format), link speakers, then publish each slot. The agenda section appears on the event page and home page once one slot is published.
-- [ ] **Speakers** (Admin → Speakers): two draft entries with `TODO` name, role, organisation, bio and talk title. Fill them in, upload photos, mark the keynote as Featured, then publish. Delete the extra entry if there is only one speaker.
+- [ ] **Speakers** (Admin → Speakers): Thejashree Chandrakumara (Solutions Architect, AWS) is a draft until confirmed. Add her photo, bio and talk title, then publish. Add any other speakers the same way.
 - [ ] **FAQ answers** (Admin → FAQ): three questions are drafts until confirmed: *Who can attend?* (eligibility: other colleges, year or branch limits), *Is it free?* (cost) and *Do I need AWS experience?*. Edit the answer, remove the `TODO`, then publish. Anything still containing `TODO` is never shown.
 - [ ] **Venue hall**: the event config says “CSE Seminar Hall, CSE and ISE Block” (Admin → Events & seats → Hall / room). Confirm it; it appears in the FAQ, calendar files and the Registration QR poster.
 - [ ] **Volunteer roles**: describe what Technical, Corporate and Creatives volunteers do, plus example sub-roles, in `content/volunteer.ts` (hidden while `TODO`). Close applications in Admin → Settings if you are not recruiting yet (they are open by default).

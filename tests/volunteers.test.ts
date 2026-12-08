@@ -62,7 +62,7 @@ describe("volunteer applications", () => {
     expect((await listVolunteers({ status: "SHORTLISTED" })).map((v) => v.id)).toEqual([a.id]);
     await expect(updateVolunteer(a.id, { status: "HIRED" as never }, "admin@test.dev")).rejects.toThrow(/Unknown status/);
 
-    const csv = volunteersCsv(await listVolunteers());
+    const csv = await volunteersCsv(await listVolunteers());
     expect(csv.split("\r\n")).toHaveLength(3);
     expect(csv).toContain("'=call first"); // formula injection neutralised
     expect(csv).toContain("Creatives");
