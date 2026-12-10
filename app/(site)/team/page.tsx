@@ -15,7 +15,7 @@ export default async function TeamPage() {
       <PageHero
         eyebrow="Team"
         title={<>The people <span className="text-gradient">behind the builds</span></>}
-        lead="A faculty advisor, a student leader and five teams who plan, build, design and run everything you see here."
+        lead="Two faculty advisors, a student leader and five teams who plan, build, design and run everything you see here."
       />
       <Section className="pt-10 sm:pt-14">
         <TeamSections members={all} />

@@ -21,7 +21,7 @@ import { RegisterButton } from "@/components/events/live-bits";
 import { StickyRegisterBar } from "@/components/events/sticky-cta";
 import { formatDate, formatTime } from "@/lib/format";
 import { site } from "@/content/site";
-import { siteUrl } from "@/lib/utils";
+import { cn, siteUrl } from "@/lib/utils";
 
 export const revalidate = 60;
 
@@ -141,19 +141,28 @@ export default async function EventPage({ params }: Props) {
         </div>
       </div>
 
-      {event.hasRegistration && (
-        <Section className="pb-0 sm:pb-0">
-          <h2 className="mb-6 text-2xl font-semibold">How to get in</h2>
-          <TwoStepRule />
-        </Section>
-      )}
-
-      <Section className={agenda.length > 0 ? "pb-0 sm:pb-0" : undefined}>
+      {/* Order: about the event, who's speaking, how to get in, then the agenda and FAQ. */}
+      <Section className={speakers.length > 0 || event.hasRegistration || agenda.length > 0 ? "pb-0 sm:pb-0" : undefined}>
         <Reveal className="max-w-3xl">
           <h2 className="text-2xl font-semibold">About this event</h2>
           <p className="mt-4 whitespace-pre-line text-lg leading-relaxed text-muted">{event.description}</p>
         </Reveal>
       </Section>
+
+      {speakers.length > 0 && (
+        <Section id="speakers" className={cn("scroll-mt-24", (event.hasRegistration || agenda.length > 0) && "pb-0 sm:pb-0")}>
+          <p className="label-mono !text-accent">Speakers</p>
+          <h2 className="mb-8 mt-3 text-3xl font-semibold sm:text-4xl">Who you&rsquo;ll hear from</h2>
+          <SpeakersGrid speakers={speakers} timezone={event.timezone} agendaHref="#agenda" />
+        </Section>
+      )}
+
+      {event.hasRegistration && (
+        <Section className={agenda.length > 0 ? "pb-0 sm:pb-0" : undefined}>
+          <h2 className="mb-6 text-2xl font-semibold">How to get in</h2>
+          <TwoStepRule />
+        </Section>
+      )}
 
       {agenda.length > 0 && (
         <Section id="agenda" className="scroll-mt-24">
@@ -167,14 +176,6 @@ export default async function EventPage({ params }: Props) {
             </div>
             <AgendaTimeline items={agenda} timezone={event.timezone} />
           </div>
-        </Section>
-      )}
-
-      {speakers.length > 0 && (
-        <Section id="speakers" className="scroll-mt-24 pt-0 sm:pt-0">
-          <p className="label-mono !text-accent">Speakers</p>
-          <h2 className="mb-8 mt-3 text-3xl font-semibold sm:text-4xl">Who you&rsquo;ll hear from</h2>
-          <SpeakersGrid speakers={speakers} timezone={event.timezone} agendaHref="#agenda" />
         </Section>
       )}
 

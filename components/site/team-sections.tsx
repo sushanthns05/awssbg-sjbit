@@ -5,22 +5,26 @@ import * as Tabs from "@radix-ui/react-tabs";
 import { motion } from "framer-motion";
 import type { TeamMember } from "@prisma/client";
 import { MemberCard } from "./member-card";
-import { CLUB_ROLES, facultyAdvisor, teams, tierLabels, type Tier } from "@/content/team";
+import { CLUB_ROLES, facultyAdvisors, teams, tierLabels, type Tier } from "@/content/team";
 import { cn } from "@/lib/utils";
 import { teamPhotoFor } from "@/lib/team-photos";
 
 const TIER_ORDER: Tier[] = ["LEAD", "CO_LEAD", "MEMBER"];
 
-const advisorCard = {
-  id: "faculty-advisor",
-  name: facultyAdvisor.name,
-  title: facultyAdvisor.title,
-  photo: teamPhotoFor(facultyAdvisor.name),
-  linkedin: null,
-  github: null,
-  email: null,
-  vacant: false,
-} as unknown as TeamMember;
+const advisorCards = facultyAdvisors.map((a, i) => ({
+  card: {
+    id: `faculty-advisor-${i}`,
+    name: a.name,
+    title: a.title,
+    photo: teamPhotoFor(a.name),
+    linkedin: null,
+    github: null,
+    email: null,
+    vacant: false,
+  } as unknown as TeamMember,
+  lines: a.titleLines,
+}));
+const advisorLabel = facultyAdvisors.length > 1 ? "Faculty Advisors" : "Faculty Advisor";
 
 type Section = { value: string; label: string };
 
@@ -39,7 +43,7 @@ export function TeamSections({ members }: { members: TeamMember[] }) {
     .filter((s) => s.people.length > 0);
 
   const sections: Section[] = [
-    { value: "faculty", label: "Faculty Advisor" },
+    { value: "faculty", label: advisorLabel },
     ...(leaders.length > 0 ? [{ value: "leader", label: clubRoles.length > 0 ? "Club Leadership" : "Student Leader" }] : []),
     ...teamSections.map(({ team }) => ({ value: team.key.toLowerCase(), label: team.short })),
   ];
@@ -83,12 +87,18 @@ export function TeamSections({ members }: { members: TeamMember[] }) {
       <div className="mt-10">
         <Tabs.Content value="faculty" className="focus-visible:outline-none">
           <Panel>
-            <Feature
-              eyebrow="Faculty Advisor"
-              card={<MemberCard m={advisorCard} size="lg" label={facultyAdvisor.titleLines} />}
-              title="Faculty Advisor, AWS SBG SJBIT"
-              text="Advises the AWS Student Builder Group on behalf of SJB Institute of Technology."
-            />
+            <p className="label-mono mb-6 !text-accent">{advisorLabel}</p>
+            <div className="max-w-2xl">
+              <h2 className="text-3xl font-semibold">{advisorLabel}, AWS SBG SJBIT</h2>
+              <p className="mt-3 text-muted">
+                {facultyAdvisors.length > 1 ? "Advise" : "Advises"} the AWS Student Builder Group on behalf of SJB Institute of Technology.
+              </p>
+            </div>
+            <div className="mt-8 grid max-w-[664px] gap-6 sm:grid-cols-2">
+              {advisorCards.map(({ card, lines }) => (
+                <MemberCard key={card.id} m={card} size="lg" label={lines} />
+              ))}
+            </div>
           </Panel>
         </Tabs.Content>
 

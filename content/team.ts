@@ -58,14 +58,12 @@ export const tierLabels: Record<Tier, string> = {
   MEMBER: "Member",
 };
 
-/** Faculty advisor, shown first on the team page. Not part of the student roster in the DB. */
-const advisorTitleLines = ["Associate Professor", "Department of ISE", "SJBIT"];
-export const facultyAdvisor = {
-  name: "Siddanna S R",
-  /** Shown one per line on the team card. */
-  titleLines: advisorTitleLines,
-  title: advisorTitleLines.join(", "),
-};
+/** Faculty advisors, shown first on the team page. Not part of the student roster in the DB. */
+const advisor = (name: string, titleLines: string[]) => ({ name, /** Shown one per line on the team card. */ titleLines, title: titleLines.join(", ") });
+export const facultyAdvisors = [
+  advisor("Siddanna S R", ["Associate Professor", "Department of ISE", "SJBIT"]),
+  advisor("Gayathri S", ["Assistant Professor", "Department of ISE", "SJBIT"]),
+];
 
 export type SeedMember = {
   name: string;
