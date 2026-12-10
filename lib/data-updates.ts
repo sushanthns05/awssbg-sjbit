@@ -186,6 +186,16 @@ export const dataUpdates: DataUpdate[] = [
       await saveFormConfig("registration", { ...cfg, fields: { ...cfg.fields, accessibilityNeeds: { ...field, hidden: true } } }, ACTOR);
     },
   },
+  {
+    // Points the Launch Event's Meetup link at the event page itself, where attendees press "Attend"
+    // (asked for, 10 Dec 2026). Sharing/tracking parameters are left off the link.
+    id: "2026-12-10-launch-meetup-event-link",
+    async run() {
+      const db = store();
+      const event = await db.getEventBySlug(launchEvent.slug);
+      if (event && event.meetupUrl !== launchEvent.meetupUrl) await db.updateEvent(event.id, { meetupUrl: launchEvent.meetupUrl });
+    },
+  },
 ];
 
 const HELD_SPEAKER = { name: "Thejashree Chandrakumara", role: "Solutions Architect", organization: "AWS" };

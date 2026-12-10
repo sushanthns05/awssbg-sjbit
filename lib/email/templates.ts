@@ -84,8 +84,8 @@ export function renderEmail(kind: EmailKind, r: R): Mail {
         p(`Hi ${name}, thanks for applying to <strong>${esc(e.title)}</strong>. Your tracking code is <strong style="color:#fff">${esc(r.applicationCode)}</strong>.`) +
         banner("You are not confirmed yet. The team will review your seat, and we match your Meetup RSVP. Once both are done, your QR ticket comes to this email.") +
         details +
-        p(`If you haven't yet, join our Meetup group and RSVP to the event using <strong>${esc(r.meetupIdentifier)}</strong> (the name/email you gave us).`) +
-        btn(meetupLink(r), "Open our Meetup page");
+        p(`If you haven't yet, open the event on Meetup and press <strong>Attend</strong> using <strong>${esc(r.meetupIdentifier)}</strong> (the name/email you gave us).`) +
+        btn(meetupLink(r), "Open the event on Meetup");
       text = `Hi ${r.fullName}, we received your application for ${e.title} (${when}). Tracking code: ${r.applicationCode}. You are NOT confirmed yet. Make sure you've RSVP'd on Meetup: ${meetupLink(r)}. Status: ${statusLink(r)}`;
       break;
     case "waitlisted":

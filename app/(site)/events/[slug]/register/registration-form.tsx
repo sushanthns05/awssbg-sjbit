@@ -160,10 +160,11 @@ export function RegistrationForm({ slug, meetupUrl, waitlist }: { slug: string; 
             <li className="flex gap-3">
               <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-fg/10 text-xs font-bold">2</span>
               <span className="text-muted">
-                We match your Meetup RSVP using <strong className="text-fg">{sentTo.meetup}</strong>. If you haven&apos;t RSVP&apos;d to the event on Meetup yet,{" "}
+                We match your Meetup RSVP using <strong className="text-fg">{sentTo.meetup}</strong>. If you haven&apos;t pressed Attend on the{" "}
                 <a href={meetupUrl} target="_blank" rel="noopener noreferrer" className="font-medium text-accent underline underline-offset-2">
-                  do it now
-                </a>
+                  Meetup event page
+                </a>{" "}
+                yet, do it now
                 .
               </span>
             </li>
@@ -318,14 +319,14 @@ export function RegistrationForm({ slug, meetupUrl, waitlist }: { slug: string; 
             <Users className="h-5 w-5" aria-hidden />
           </span>
           <div>
-            <h2 id="join-meetup" className="text-xl font-semibold">Join our Meetup group and RSVP</h2>
+            <h2 id="join-meetup" className="text-xl font-semibold">Press &ldquo;Attend&rdquo; on Meetup</h2>
             <p className="mt-2 text-muted">
-              Open Meetup, join the AWS SBG SJBIT group and RSVP <strong className="text-fg">&ldquo;Going&rdquo;</strong> to this event. We match
-              your RSVP to this application, and you can only be confirmed once it matches.
+              Open this event on Meetup and press the <strong className="text-fg">Attend</strong> button (join the AWS SBG SJBIT group if Meetup
+              asks). We match your Meetup RSVP to this application, and you can only be confirmed once it matches.
             </p>
             <Button asChild className="mt-5">
               <a href={meetupUrl} target="_blank" rel="noopener noreferrer">
-                Open Meetup <ArrowUpRight className="h-4 w-4" />
+                Open the event on Meetup <ArrowUpRight className="h-4 w-4" />
               </a>
             </Button>
             <p className="mt-3 text-xs text-muted">Opens in a new tab. Come back here when you&apos;re done.</p>

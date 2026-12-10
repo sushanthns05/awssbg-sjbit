@@ -15,7 +15,8 @@ export const launchEvent = {
   timezone: "Asia/Kolkata",
   venue: "SJB Institute of Technology, Bengaluru",
   venueDetail: "CSE Seminar Hall, CSE and ISE Block",
-  meetupUrl: "https://www.meetup.com/aws-sbg-at-sjb-institute-of-technology/",
+  /** The event's own Meetup page: attendees press "Attend" there. */
+  meetupUrl: "https://www.meetup.com/aws-sbg-at-sjb-institute-of-technology/events/317768002/",
   /** Default seat capacity; admins can change it any time from /admin/events. */
   capacity: 180,
   meetupConfirmHours: 72,

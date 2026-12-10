@@ -155,6 +155,22 @@ describe("one-time data updates", () => {
     expect((await store().findRecord("agenda", slot.id))!.speakerId).toBeNull();
   });
 
+  it("points the Launch Event at its own Meetup event page", async () => {
+    await store().createEvent({
+      slug: launchEvent.slug,
+      title: "Launch",
+      tagline: "t",
+      description: "d",
+      startsAt: new Date("2026-12-14T13:30:00+05:30"),
+      endsAt: new Date("2026-12-14T16:30:00+05:30"),
+      venue: "SJBIT",
+      meetupUrl: "https://www.meetup.com/aws-sbg-at-sjb-institute-of-technology/",
+    });
+    await applyDataUpdates();
+    const url = (await store().getEventBySlug(launchEvent.slug))!.meetupUrl;
+    expect(url).toBe("https://www.meetup.com/aws-sbg-at-sjb-institute-of-technology/events/317768002/");
+  });
+
   it("runs each update only once, so later admin changes stick", async () => {
     await oldSocialRoster();
     await applyDataUpdates();
