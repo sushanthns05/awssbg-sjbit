@@ -130,7 +130,21 @@ describe("one-time data updates", () => {
     await wipe();
     await store().createRecord("speakers", { ...base, name: "Thejashree  Chandrakumara", role: "Solutions Architect", order: 0, published: true });
     await applyDataUpdates();
-    expect(await store().listRecords("speakers")).toHaveLength(1);
+    expect((await store().listRecords("speakers")).filter((s) => /thejashree/i.test(s.name))).toHaveLength(1);
+  });
+
+  it("adds Shreel Trivedi and Shubham Kumar unpublished, with their photos, and never twice", async () => {
+    await applyDataUpdates();
+    const byName = async () => new Map((await store().listRecords("speakers")).map((s) => [s.name, s]));
+    const added = await byName();
+    expect(added.get("Shreel Trivedi")).toMatchObject({ organization: "AWS", published: false, linkedin: "https://www.linkedin.com/in/shreel-trivedi" });
+    expect(added.get("Shreel Trivedi")!.bio).toContain("IGDTUW");
+    expect(added.get("Shubham Kumar")).toMatchObject({ published: false, bio: null });
+    for (const name of ["Shreel Trivedi", "Shubham Kumar"]) expect(added.get(name)!.photo).toMatch(/^data:image\/webp;base64,/);
+
+    const update = dataUpdates.find((u) => u.id === "2026-12-10-speakers-shreel-shubham-on-hold")!;
+    await update.run();
+    expect((await store().listRecords("speakers")).filter((s) => /shreel|shubham/i.test(s.name))).toHaveLength(2);
   });
 
   it("removes the TODO placeholder speakers but keeps real or published ones", async () => {
@@ -151,7 +165,7 @@ describe("one-time data updates", () => {
     const slot = (await listAgenda(ev.id))[0]!;
     await store().updateRecord("agenda", slot.id, { speakerId: linked.id, published: true });
     await applyDataUpdates();
-    expect((await store().listRecords("speakers")).map((s) => s.name).sort()).toEqual(["TODO: shown on purpose", "Thejashree Chandrakumara"]);
+    expect((await store().listRecords("speakers")).map((s) => s.name).sort()).toEqual(["Shreel Trivedi", "Shubham Kumar", "TODO: shown on purpose", "Thejashree Chandrakumara"]);
     expect((await store().findRecord("agenda", slot.id))!.speakerId).toBeNull();
   });
 

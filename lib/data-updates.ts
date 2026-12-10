@@ -7,6 +7,8 @@ import { launchEvent } from "@/content/launch-event";
 import { faqSeeds } from "@/content/faq";
 import { deleteSpeaker } from "@/lib/services/speakers";
 import { getFormConfig, saveFormConfig } from "@/lib/services/forms";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 /**
  * One-time changes to live data, run by the seed on every deploy (Render runs the seed before each build).
@@ -196,9 +198,60 @@ export const dataUpdates: DataUpdate[] = [
       if (event && event.meetupUrl !== launchEvent.meetupUrl) await db.updateEvent(event.id, { meetupUrl: launchEvent.meetupUrl });
     },
   },
+  {
+    // Two speakers sent on 10 Dec 2026, added UNPUBLISHED ("don't publish it yet"). Publish them in
+    // Admin → Speakers when ready. Each is skipped if a speaker with that name already exists.
+    id: "2026-12-10-speakers-shreel-shubham-on-hold",
+    async run() {
+      for (const sp of HELD_SPEAKERS_DEC_10) await addHeldSpeaker(sp);
+    },
+  },
 ];
 
 const HELD_SPEAKER = { name: "Thejashree Chandrakumara", role: "Solutions Architect", organization: "AWS" };
+
+type HeldSpeaker = { name: string; role: string; organization: string | null; bio: string | null; tags: string[]; linkedin: string | null; photo: string };
+
+const HELD_SPEAKERS_DEC_10: HeldSpeaker[] = [
+  {
+    name: "Shreel Trivedi",
+    role: "Associate Delivery Consultant, Professional Services",
+    organization: "AWS",
+    bio: [
+      "Hi, I’m Shreel Trivedi, an Associate Delivery Consultant with AWS Professional Services in Bengaluru, focused on cloud migration and AI solutions. I bring hands-on experience moving large enterprises to AWS: 400+ servers and 150+ applications out of two data centers for one customer, and 39 TB of file shares for another. I’m passionate about building scalable, secure, and developer-friendly systems.",
+      "My current focus areas include cloud migration, DevOps, and agentic AI, and I enjoy speaking about how core AWS services fit together, from compute and storage to AI agents. Highlights from my work include helping some of the top 100 listed companies around the world move to the cloud, published AWS Prescriptive Guidance patterns with open-source code on GitHub, and AWS Solutions Architect Associate, AI Practitioner and HashiCorp Terraform certifications. Not long ago I was an engineering student just like you, finishing my B.Tech in IT at IGDTUW in 2024. Outside of work, I mentor students and run technical workshops for builders.",
+    ].join("\n\n"),
+    tags: ["Cloud migration", "DevOps", "Agentic AI"],
+    linkedin: "https://www.linkedin.com/in/shreel-trivedi",
+    photo: "shreel-trivedi.webp",
+  },
+  // Only the name and photo were sent: fill in the role (required to save) and bio in Admin → Speakers.
+  { name: "Shubham Kumar", role: "", organization: null, bio: null, tags: [], linkedin: null, photo: "shubham-kumar.webp" },
+];
+
+/** A 480×480 WebP from content/speaker-photos, stored in the record like a photo uploaded in admin. */
+const speakerPhoto = (file: string) => `data:image/webp;base64,${readFileSync(join(process.cwd(), "content", "speaker-photos", file)).toString("base64")}`;
+
+async function addHeldSpeaker(sp: HeldSpeaker) {
+  const db = store();
+  const speakers = await db.listRecords("speakers");
+  const key = (s: string) => s.toLowerCase().replace(/[^a-z]/g, "");
+  if (speakers.some((s) => key(s.name) === key(sp.name))) return;
+  await db.createRecord("speakers", {
+    name: sp.name,
+    role: sp.role,
+    organization: sp.organization,
+    photo: speakerPhoto(sp.photo),
+    bio: sp.bio,
+    talkTitle: null,
+    tags: JSON.stringify(sp.tags),
+    linkedin: sp.linkedin,
+    github: null,
+    featured: false,
+    order: Math.max(-1, ...speakers.map((s) => s.order)) + 1,
+    published: false,
+  });
+}
 
 const WAITLIST_FAQ_QUESTION = "What if seats are full?";
 const WAITLIST_FAQ_OLD_ANSWER =
