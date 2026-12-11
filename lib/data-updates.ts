@@ -206,7 +206,20 @@ export const dataUpdates: DataUpdate[] = [
       for (const sp of HELD_SPEAKERS_DEC_10) await addHeldSpeaker(sp);
     },
   },
+  {
+    // Applicants now only get two emails (on submit, and the QR ticket once confirmed), so the waitlist answer
+    // no longer says "we email you when it's your turn". Only rewrites the answer still holding the 8 Dec text.
+    id: "2026-12-11-waitlist-faq-two-emails",
+    async run() {
+      const db = store();
+      const full = (await db.listRecords("faqs")).find((f) => f.question === WAITLIST_FAQ_QUESTION);
+      if (full && full.answer === WAITLIST_FAQ_DEC_08_ANSWER) await db.updateRecord("faqs", full.id, { answer: seededAnswer(WAITLIST_FAQ_QUESTION) });
+    },
+  },
 ];
+
+const WAITLIST_FAQ_DEC_08_ANSWER =
+  "When the waitlist is open, you can still apply and you'll be placed on the waitlist. Your status page shows your live place in the queue. Seats that open up are offered in the order people applied, and we email you when it's your turn. If the email asks you to claim the seat, claim it before the time shown, or it passes to the next person. You still need the Meetup RSVP to be confirmed. Being on the waitlist doesn't guarantee a seat, and only Confirmed attendees can enter.";
 
 const HELD_SPEAKER = { name: "Thejashree Chandrakumara", role: "Solutions Architect", organization: "AWS" };
 

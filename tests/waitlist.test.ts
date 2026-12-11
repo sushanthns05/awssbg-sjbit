@@ -96,7 +96,8 @@ describe("release then promote", () => {
     expect((await reg(queue[1]!.id)).status).toBe("WAITLISTED");
     expect(await waitlistPosition(await reg(queue[1]!.id))).toEqual({ position: 1, size: 1 });
     expect(await seats()).toBe(2); // the offer holds the freed seat
-    expect(await emailKinds()).toEqual(expect.arrayContaining([`released:${confirmed[0]!.email}`, `offered:${queue[0]!.email}`]));
+    // Only the submit and confirmed emails go out: releasing and offering show on the status page.
+    expect((await emailKinds()).filter((k) => /^(released|offered):/.test(k))).toEqual([]);
   });
 
   it("claiming confirms a Meetup-verified applicant and issues a QR ticket", async () => {
@@ -152,7 +153,7 @@ describe("release then promote", () => {
 });
 
 describe("expiry then cascade", () => {
-  it("expires an unclaimed offer, emails the person and offers the seat to the next one", async () => {
+  it("expires an unclaimed offer and offers the seat to the next one", async () => {
     const { confirmed, queue } = await fullEventWithWaitlist(2);
     await patchEvent({ autoPromote: false });
     await changeStatus(confirmed[0]!.id, "CANCELLED", ADMIN);
@@ -164,20 +165,20 @@ describe("expiry then cascade", () => {
     expect(await reg(queue[0]!.id)).toMatchObject({ status: "EXPIRED", offerNonce: null });
     expect((await reg(queue[1]!.id)).status).toBe("OFFERED");
     expect(await seats()).toBe(2);
-    expect(await emailKinds()).toContain(`offer_expired:${queue[0]!.email}`);
+    expect((await emailKinds()).filter((k) => k.startsWith("offer_expired:"))).toEqual([]);
 
     // Idempotent: a second run (or a duplicate scheduler call) changes nothing.
     expect(await processWaitlist()).toEqual({ expired: 0, reminded: 0, noShows: 0, offered: 0 });
   });
 
-  it("sends one '30 minutes left' reminder per offer", async () => {
+  it("flags one '30 minutes left' reminder per offer, without emailing", async () => {
     const { confirmed, queue } = await fullEventWithWaitlist(1);
     await patchEvent({ autoPromote: false });
     await changeStatus(confirmed[0]!.id, "CANCELLED", ADMIN);
     await offerSeatTo(queue[0]!.id, ADMIN, ago(100 * 60_000)); // 20 minutes left
     expect((await processWaitlist()).reminded).toBe(1);
     expect((await processWaitlist()).reminded).toBe(0);
-    expect((await emailKinds()).filter((k) => k.startsWith("offer_expiring:"))).toHaveLength(1);
+    expect((await emailKinds()).filter((k) => k.startsWith("offer_expiring:"))).toHaveLength(0);
   });
 
   it("an offer extended by an admin is not expired by a job that read it earlier", async () => {
@@ -206,7 +207,7 @@ describe("concurrency", () => {
     expect(offered.map((r) => r.id).sort()).toEqual([queue[0]!.id, queue[1]!.id].sort());
     expect(await seats()).toBe(2);
     expect((await registrations("WAITLISTED")).length).toBe(2);
-    expect((await store().listEmails(200)).filter((e) => e.kind === "offered")).toHaveLength(2);
+    expect((await store().listEmails(200)).filter((e) => e.kind === "offered")).toHaveLength(0);
   });
 
   it("simultaneous fills never exceed capacity or double-offer", async () => {

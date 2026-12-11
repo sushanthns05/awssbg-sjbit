@@ -395,7 +395,7 @@ describe("waitlist", () => {
     vi.mocked(console.info).mockClear();
     expect(await promoteNextFromWaitlist(seated.eventId, ADMIN)).toMatchObject({ promoted: first.fullName });
     expect((await reg(first.id))?.status).toBe("APPROVED");
-    expect(mailed("A seat opened up for you")).toBe(true);
+    expect(mailed("A seat opened up for you")).toBe(false); // shown on the status page; no email until confirmed
     expect(await waitlistPosition(await reg(second.id) as typeof second)).toEqual({ position: 1, size: 1 });
   });
 

@@ -159,7 +159,7 @@ function StatusDetails({ v, token, claim, onChanged }: { v: StatusView; token: s
             <p className="font-semibold">Your place on the waitlist</p>
             <p className="mt-1 text-sm text-muted">
               You&apos;re #{v.waitlist.position} on the waitlist ({v.waitlist.size} waiting
-              {v.waitlist.position > 1 ? `, ${v.waitlist.position - 1} ahead of you` : ", you're next"}). Seats are offered in the order people applied; when one opens up we&apos;ll email you a link to claim it. This updates
+              {v.waitlist.position > 1 ? `, ${v.waitlist.position - 1} ahead of you` : ", you're next"}). Seats are offered in the order people applied; when one opens up for you, a Claim button appears on this page. This updates
               automatically.
             </p>
           </div>

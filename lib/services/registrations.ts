@@ -38,12 +38,20 @@ const EMAIL_FOR_STATUS: Partial<Record<Status, EmailKind>> = {
 };
 
 /**
+ * Applicants get two emails only: one when they submit (received, or waitlisted if seats are full) and
+ * one once they're fully confirmed, with the QR ticket. Every other step (approved, reminders, offers,
+ * rejections...) shows on their status page instead. An admin's "Resend email" still sends any of them.
+ */
+const AUTOMATIC_EMAILS = new Set<EmailKind>(["received", "waitlisted", "confirmed"]);
+
+/**
  * Queues the email for a registration. `dedupeKey` defaults to the kind plus the registration's
  * last write time, so a retried request never sends the same email twice, while a later, real
  * change (say rejected → reviewed again → approved) still gets its own email.
  */
-export async function notify(kind: EmailKind | undefined, reg: RegistrationWithEvent, dedupeKey?: string) {
+export async function notify(kind: EmailKind | undefined, reg: RegistrationWithEvent, dedupeKey?: string, opts: { manual?: boolean } = {}) {
   if (!kind) return;
+  if (!opts.manual && !AUTOMATIC_EMAILS.has(kind)) return;
   const mail = renderEmail(kind, reg);
   if (kind === "confirmed") {
     mail.attachments = [];
@@ -291,7 +299,7 @@ export async function resendStatusEmail(id: string, actor: string) {
   if (!reg) throw new AppError("NOT_FOUND", "Registration not found");
   const kind = EMAIL_FOR_STATUS[reg.status as Status] ?? (reg.status === "CHECKED_IN" ? "confirmed" : undefined);
   if (!kind) throw new AppError("VALIDATION", `No email template for status ${reg.status}`);
-  await notify(kind, reg, `${kind}:${id}:resend:${Date.now()}`);
+  await notify(kind, reg, `${kind}:${id}:resend:${Date.now()}`, { manual: true });
   await audit(actor, "registration.email_resent", "Registration", id, { kind });
 }
 

@@ -91,8 +91,13 @@ export function renderEmail(kind: EmailKind, r: R): Mail {
     case "waitlisted":
       subject = `You're on the waitlist: ${e.title}`;
       title = "You're on the waitlist";
-      body = p(`Hi ${name}, all seats are currently taken, so your application is on the waitlist. If a seat opens up we will email you.`) + details;
-      text = `Hi ${r.fullName}, you are on the waitlist for ${e.title}. We will email you if a seat opens. Status: ${statusLink(r)}`;
+      body =
+        p(`Hi ${name}, all seats are currently taken, so your application is on the waitlist. Your tracking code is <strong style="color:#fff">${esc(r.applicationCode)}</strong>.`) +
+        banner("You are not confirmed yet. If a seat opens up for you, your status page shows it. Once you're confirmed, your QR ticket comes to this email.") +
+        details +
+        p(`Make sure you've pressed <strong>Attend</strong> on Meetup using <strong>${esc(r.meetupIdentifier)}</strong> (the name/email you gave us), so we can confirm you if a seat opens.`) +
+        btn(meetupLink(r), "Open the event on Meetup");
+      text = `Hi ${r.fullName}, you are on the waitlist for ${e.title}. Tracking code: ${r.applicationCode}. If a seat opens up, your status page shows it; once you're confirmed, your QR ticket comes to this email. Make sure you've RSVP'd on Meetup: ${meetupLink(r)}. Status: ${statusLink(r)}`;
       break;
     case "promoted":
     case "approved": {

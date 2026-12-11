@@ -120,7 +120,7 @@ export function RegistrationForm({ slug, meetupUrl, waitlist }: { slug: string; 
           <h2 className="mt-4 text-3xl font-semibold">{waitlisted ? "You're on the waitlist" : "Application received"}</h2>
           <p className="mx-auto mt-3 max-w-lg text-muted">
             {waitlisted
-              ? "All seats are taken right now. We'll email you if one opens up."
+              ? "All seats are taken right now. If one opens up for you, your status page shows it, and your QR ticket comes by email once you're confirmed."
               : "Here is your tracking code. Use it with your email to check your status at any time."}
           </p>
           <div className="mx-auto mt-6 inline-flex items-center gap-3 rounded-2xl border border-line bg-bg/60 px-5 py-3">
@@ -193,7 +193,7 @@ export function RegistrationForm({ slug, meetupUrl, waitlist }: { slug: string; 
 
       {waitlist && (
         <p className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm font-medium text-amber-900 dark:text-amber-200">
-          All seats are currently taken. Submitting puts you on the waitlist, and we&apos;ll email you if a seat opens.
+          All seats are currently taken. Submitting puts you on the waitlist; if a seat opens up for you, your status page shows it.
         </p>
       )}
 

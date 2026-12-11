@@ -6,7 +6,7 @@ import { brevoConfig, BREVO_ENDPOINT, sendEmail } from "@/lib/email/brevo";
 import { attemptEmail, drainOutbox, queueEmail, requeueEmail, setEmailFetch } from "@/lib/email/outbox";
 import { contactReceivedEmail } from "@/lib/email/simple";
 import { registrationSchema } from "@/lib/validation";
-import { changeStatus, markMeetupVerified, submitApplication } from "@/lib/services/registrations";
+import { changeStatus, markMeetupVerified, resendStatusEmail, submitApplication } from "@/lib/services/registrations";
 import { POST as brevoWebhook } from "@/app/api/webhooks/brevo/route";
 
 /**
@@ -227,9 +227,11 @@ describe("templates", () => {
     await changeStatus(r.id, "APPROVED", "admin@test.dev");
     await markMeetupVerified(r.id, "admin@test.dev");
 
+    // Only two emails: on submit, and the QR ticket once confirmed. Approval itself sends nothing.
     const kinds = calls.map((c) => String(c.body.subject));
-    expect(kinds.some((s) => s.startsWith("Application received"))).toBe(true);
-    expect(kinds.some((s) => s.startsWith("Action needed"))).toBe(true);
+    expect(kinds).toHaveLength(2);
+    expect(kinds[0]).toMatch(/^Application received/);
+    expect(kinds[1]).toMatch(/^You're confirmed/);
     const confirmed = calls.find((c) => String(c.body.subject).startsWith("You're confirmed"))!;
     const files = (confirmed.body.attachment as { name: string; content: string }[]).map((a) => a.name);
     expect(files).toEqual([expect.stringMatching(/\.png$/), `${SLUG}.ics`]);
@@ -238,6 +240,46 @@ describe("templates", () => {
 
     const rows = await store().listEmails(10);
     expect(rows.every((e) => e.registrationId === r.id && e.status === "SENT")).toBe(true);
+  });
+
+  it("an admin's Resend still sends the email for a step that isn't emailed automatically", async () => {
+    await store().createEvent({
+      slug: SLUG,
+      title: "Test Event",
+      tagline: "t",
+      description: "d",
+      startsAt: new Date(Date.now() + 7 * 86_400_000),
+      endsAt: new Date(Date.now() + 7 * 86_400_000 + 3 * 3_600_000),
+      venue: "SJBIT",
+      hasRegistration: true,
+      registrationOpen: true,
+      capacity: 5,
+      published: true,
+    });
+    const r = await submitApplication(
+      SLUG,
+      registrationSchema.parse({
+        fullName: "Ravi K",
+        email: "ravi@example.com",
+        phone: "+91 98765 43211",
+        isSjbit: true,
+        usn: "1JB23CS778",
+        department: "CSE",
+        yearOfStudy: "2",
+        heardFrom: "Instagram",
+        awsExperience: "NONE",
+        interests: ["Cloud Computing"],
+        meetupIdentifier: "ravi@example.com",
+        consent: true,
+      }),
+    );
+    await changeStatus(r.id, "APPROVED", "admin@test.dev");
+    await drainOutbox();
+    expect(calls.map((c) => String(c.body.subject))).toEqual([expect.stringMatching(/^Application received/)]);
+
+    await resendStatusEmail(r.id, "admin@test.dev");
+    await drainOutbox();
+    expect(calls.map((c) => String(c.body.subject)).at(-1)).toMatch(/^Action needed/);
   });
 });
 
