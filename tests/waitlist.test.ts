@@ -267,7 +267,8 @@ describe("claim links", () => {
     const good = await tokenFor(queue[0]!.id);
     const [id, nonce, sig] = good.split(".");
     expect(readClaimToken(good)).toEqual({ registrationId: id, nonce });
-    expect(readClaimToken(`${id}.${nonce}.${sig!.slice(0, -2)}AA`)).toBeNull();
+    // Change the first character: always a real change (replacing the end could leave it unchanged).
+    expect(readClaimToken(`${id}.${nonce}.${sig![0] === "A" ? "B" : "A"}${sig!.slice(1)}`)).toBeNull();
     expect(readClaimToken(`${confirmed[1]!.id}.${nonce}.${sig}`)).toBeNull();
     await expect(claimOffer("not-a-token")).rejects.toBeInstanceOf(AppError);
     expect((await reg(queue[0]!.id)).status).toBe("OFFERED");
