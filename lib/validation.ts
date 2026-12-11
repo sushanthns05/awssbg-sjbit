@@ -97,7 +97,9 @@ export const registrationSchema = registrationSchemaFor();
 
 /** The public form's own check: the questions it shows plus answers to its extra questions. */
 export const registrationFormSchema = (cfg: FormConfig) =>
-  registrationFields.extend({ ...dropFields(deletedFields("registration", cfg)), answers: answersSchema(cfg.custom) }).superRefine(collegeRule);
+  // `answers` defaults to {}: with no extra questions on the form nothing fills it in, and a required
+  // `answers` would fail on a field nobody can see, blocking every submission without a message.
+  registrationFields.extend({ ...dropFields(deletedFields("registration", cfg)), answers: answersSchema(cfg.custom).default({}) }).superRefine(collegeRule);
 
 /** Answers to the extra questions from Admin → Forms; checked against the current form by the service. */
 export const answersInput = z.record(z.union([z.string().max(2000), z.array(z.string().max(200)).max(30), z.boolean(), z.null()])).default({});
@@ -327,7 +329,7 @@ export function volunteerSchemaFor(cfg?: FormConfig): z.ZodType<VolunteerFormDat
   return volunteerFields.extend(dropFields(deletedFields("volunteer", cfg))) as never;
 }
 export const volunteerSchema = volunteerSchemaFor();
-export const volunteerFormSchema = (cfg: FormConfig) => volunteerFields.extend({ ...dropFields(deletedFields("volunteer", cfg)), answers: answersSchema(cfg.custom) });
+export const volunteerFormSchema = (cfg: FormConfig) => volunteerFields.extend({ ...dropFields(deletedFields("volunteer", cfg)), answers: answersSchema(cfg.custom).default({}) });
 
 /** Admin correction of a volunteer application (the 20-character minimum for "why" only applies to applicants). */
 export const volunteerEditSchema = volunteerFields.omit({ consent: true, website: true }).extend({
