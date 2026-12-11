@@ -24,7 +24,8 @@ const api = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
 }) as unknown as typeof fetch;
 
 const ENV = { BREVO_API_KEY: "xkeysib-test-0123456789abcdef", EMAIL_FROM: "AWS SBG SJBIT <team@example.com>", EMAIL_REPLY_TO: "reply@example.com" };
-const t0 = new Date("2026-12-10T10:00:00Z");
+// 10:00 UTC today: stored emails get a real creation time, so the test clock has to follow the real date.
+const t0 = new Date(`${new Date().toISOString().slice(0, 10)}T10:00:00Z`);
 const at = (ms: number) => new Date(t0.getTime() + ms);
 const MIN = 60_000;
 
@@ -146,10 +147,10 @@ describe("outbox", () => {
     const third = (await q("c3"))!;
     expect(third).toMatchObject({ status: "QUEUED", lastError: expect.stringContaining("Daily cap") });
     expect(calls).toHaveLength(2);
-    expect(await store().emailsOnDay("2026-12-10")).toBe(2);
+    expect(await store().emailsOnDay(t0.toISOString().slice(0, 10))).toBe(2);
 
     expect((await drainOutbox(at(60 * MIN))).capped).toBe(false); // not due again until tomorrow
-    const next = await drainOutbox(new Date("2026-12-11T00:06:00Z"));
+    const next = await drainOutbox(at(14 * 60 * MIN + 6 * MIN)); // 00:06 UTC the next day
     expect(next.sent).toBe(1);
     expect(calls).toHaveLength(3);
   });
