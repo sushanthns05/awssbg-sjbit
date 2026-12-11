@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { Clock, X } from "lucide-react";
+import { ArrowUpRight, Clock, Sparkles, X } from "lucide-react";
 import { GithubIcon, LinkedinIcon } from "@/components/site/brand-icons";
 import { cn } from "@/lib/utils";
 
@@ -59,42 +59,90 @@ export function SpeakersGrid({ speakers, timezone = "Asia/Kolkata", agendaHref =
   };
   const affiliation = (s: SpeakerView) => [show(s.role), show(s.organization)].filter(Boolean).join(", ");
 
+  // A short list sits centred instead of leaving an empty column at the end of the row.
+  const cols = speakers.length + speakers.filter((s) => s.featured).length;
+  const gridCols = cols <= 1 ? "max-w-md" : cols === 2 ? "max-w-4xl sm:grid-cols-2" : cols === 4 ? "max-w-5xl sm:grid-cols-2" : "sm:grid-cols-2 lg:grid-cols-3";
+
   return (
     <>
-      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className={cn("mx-auto grid gap-6", gridCols)}>
         {speakers.map((s, i) => (
           <motion.li
             key={s.id}
             id={`speaker-${s.id}`}
-            initial={{ opacity: 0, y: 16 }}
+            initial={{ opacity: 0, y: 24 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, margin: "-40px" }}
-            transition={{ duration: 0.45, delay: Math.min(i * 0.06, 0.3), ease: [0.22, 1, 0.36, 1] }}
-            className={cn("scroll-mt-28", s.featured && "sm:col-span-2")}
+            transition={{ duration: 0.55, delay: Math.min(i * 0.1, 0.4), ease: [0.22, 1, 0.36, 1] }}
+            className={cn("scroll-mt-28", s.featured && cols > 2 && "sm:col-span-2")}
           >
-            <button
-              type="button"
-              onClick={() => openFor(s)}
-              aria-haspopup="dialog"
-              className={cn(
-                "glass group flex h-full w-full gap-4 p-4 text-left transition hover:border-brand/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:p-5",
-                s.featured ? "flex-col sm:flex-row sm:items-center sm:gap-6" : "flex-col",
-              )}
-            >
-              <Photo s={s} size={s.featured ? 240 : 160} className={cn("rounded-2xl", s.featured ? "w-full sm:w-48" : "w-full")} />
-              <div className="min-w-0">
-                {s.featured && <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-accent">Featured speaker</p>}
-                <p className={cn("font-semibold", s.featured ? "text-2xl" : "text-lg")}>{s.name}</p>
-                {affiliation(s) && <p className="mt-0.5 text-sm text-muted">{affiliation(s)}</p>}
-                {show(s.talkTitle) && <p className="mt-3 text-sm font-medium">“{show(s.talkTitle)}”</p>}
-                {s.slot && (
-                  <p className="mt-2 flex items-center gap-1.5 font-mono text-xs text-accent">
-                    <Clock className="h-3.5 w-3.5" aria-hidden /> {timeFmt(s.slot.start, timezone)} IST
-                  </p>
+            {/* Gradient frame: a 1px border that lights up on hover. */}
+            <div className="group relative h-full rounded-[1.75rem] bg-gradient-to-br from-brand/60 via-line/60 to-violet-glow/50 p-px transition duration-500 hover:from-brand hover:via-violet-glow/70 hover:to-cyan-glow hover:shadow-[0_24px_70px_-24px_rgba(255,153,0,0.45)]">
+              <button
+                type="button"
+                onClick={() => openFor(s)}
+                aria-haspopup="dialog"
+                className={cn(
+                  "noise relative flex h-full w-full gap-5 overflow-hidden rounded-[calc(1.75rem-1px)] bg-card p-5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand sm:p-6",
+                  s.featured ? "flex-col sm:flex-row sm:items-center sm:gap-8" : "flex-col",
                 )}
-                <span className="mt-3 inline-block text-xs text-muted underline-offset-4 group-hover:underline">Read bio</span>
-              </div>
-            </button>
+              >
+                {/* Decoration */}
+                <span className="pointer-events-none absolute -right-16 -top-16 h-44 w-44 rounded-full bg-brand/20 blur-3xl transition duration-500 group-hover:bg-brand/30" aria-hidden />
+                <span className="pointer-events-none absolute -bottom-20 -left-12 h-44 w-44 rounded-full bg-violet-glow/15 blur-3xl" aria-hidden />
+                <span className="bg-grid pointer-events-none absolute inset-0 opacity-60 [mask-image:linear-gradient(to_bottom,#000,transparent_55%)]" aria-hidden />
+
+                <div className={cn("relative shrink-0", s.featured ? "w-full sm:w-56" : "w-full")}>
+                  {/* Photo with a glowing gradient ring and a soft fade at the bottom. */}
+                  <div className="absolute -inset-1 rounded-[1.4rem] bg-gradient-to-tr from-brand via-violet-glow to-cyan-glow opacity-40 blur-md transition duration-500 group-hover:opacity-80" aria-hidden />
+                  <div className="relative overflow-hidden rounded-[1.25rem] ring-1 ring-white/10">
+                    <Photo s={s} size={s.featured ? 320 : 400} className="w-full transition duration-700 ease-out group-hover:scale-[1.04]" />
+                    <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-ink/70 to-transparent" aria-hidden />
+                    {show(s.organization) && (
+                      <span className="absolute bottom-3 left-3 rounded-full border border-white/20 bg-ink/60 px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-white backdrop-blur-md">
+                        {show(s.organization)}
+                      </span>
+                    )}
+                  </div>
+                  <span className="absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full border border-white/20 bg-ink/60 font-mono text-[11px] font-semibold text-brand backdrop-blur-md" aria-hidden>
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
+                </div>
+
+                <div className="relative min-w-0 flex-1">
+                  {s.featured && (
+                    <p className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-brand/15 px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-accent">
+                      <Sparkles className="h-3 w-3" aria-hidden /> Featured speaker
+                    </p>
+                  )}
+                  <p className={cn("font-display font-semibold leading-tight", s.featured ? "text-3xl" : "text-2xl")}>{s.name}</p>
+                  <span className="mt-3 block h-0.5 w-10 rounded-full bg-gradient-to-r from-brand to-violet-glow transition-all duration-500 group-hover:w-20" aria-hidden />
+                  {show(s.role) && <p className="mt-3 text-[15px] leading-snug text-muted">{show(s.role)}</p>}
+                  {show(s.talkTitle) && (
+                    <p className="mt-4 border-l-2 border-brand/60 pl-3 text-sm font-medium italic leading-relaxed">“{show(s.talkTitle)}”</p>
+                  )}
+                  {s.tags.length > 0 && (
+                    <ul className="mt-4 flex flex-wrap gap-1.5" aria-label="Topics">
+                      {s.tags.slice(0, 3).map((t) => (
+                        <li key={t} className="rounded-full border border-line bg-bg/40 px-2.5 py-0.5 text-[11px] text-muted">{t}</li>
+                      ))}
+                    </ul>
+                  )}
+                  <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+                    {s.slot ? (
+                      <p className="flex items-center gap-1.5 font-mono text-xs text-accent">
+                        <Clock className="h-3.5 w-3.5" aria-hidden /> {timeFmt(s.slot.start, timezone)} IST
+                      </p>
+                    ) : (
+                      <span />
+                    )}
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-xs font-medium text-fg transition group-hover:border-brand/60 group-hover:bg-brand/10">
+                      Read bio <ArrowUpRight className="h-3.5 w-3.5 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden />
+                    </span>
+                  </div>
+                </div>
+              </button>
+            </div>
           </motion.li>
         ))}
       </ul>
@@ -104,10 +152,13 @@ export function SpeakersGrid({ speakers, timezone = "Asia/Kolkata", agendaHref =
         onClose={() => setOpen(null)}
         onClick={(e) => e.target === dialog.current && dialog.current?.close()}
         aria-labelledby="speaker-dialog-title"
-        className="m-auto w-[min(92vw,40rem)] rounded-3xl border border-line bg-bg p-0 text-fg backdrop:bg-black/70 backdrop:backdrop-blur-sm"
+        className="m-auto w-[min(92vw,40rem)] overflow-hidden rounded-3xl border border-line bg-bg p-0 text-fg backdrop:bg-black/70 backdrop:backdrop-blur-sm"
       >
+        {/* Decoration sits outside the scrolling area so it never adds scrollbars. */}
+        <span className="pointer-events-none absolute inset-x-0 top-0 z-10 h-1 bg-gradient-to-r from-brand via-violet-glow to-cyan-glow" aria-hidden />
+        <span className="pointer-events-none absolute -right-20 -top-20 h-52 w-52 rounded-full bg-brand/15 blur-3xl" aria-hidden />
         {open && (
-          <div className="max-h-[85vh] overflow-y-auto p-5 sm:p-7">
+          <div className="relative max-h-[85vh] overflow-y-auto p-5 pt-6 sm:p-7 sm:pt-8">
             <div className="flex items-start gap-4">
               <Photo s={open} size={112} className="w-20 shrink-0 rounded-2xl sm:w-28" />
               <div className="min-w-0 flex-1">

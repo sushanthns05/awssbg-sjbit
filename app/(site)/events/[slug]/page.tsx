@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarDays, Clock, MapPin, Search } from "lucide-react";
+import { CalendarDays, Clock, MapPin, Mic2, Search } from "lucide-react";
 import { Section } from "@/components/ui/section";
 import { Reveal } from "@/components/motion/reveal";
 import { Button } from "@/components/ui/button";
@@ -151,9 +151,32 @@ export default async function EventPage({ params }: Props) {
 
       {speakers.length > 0 && (
         <Section id="speakers" className={cn("scroll-mt-24", (event.hasRegistration || agenda.length > 0) && "pb-0 sm:pb-0")}>
-          <p className="label-mono !text-accent">Speakers</p>
-          <h2 className="mb-8 mt-3 text-3xl font-semibold sm:text-4xl">Who you&rsquo;ll hear from</h2>
-          <SpeakersGrid speakers={speakers} timezone={event.timezone} agendaHref="#agenda" />
+          <div className="relative isolate overflow-hidden rounded-[2rem] border border-line/70 bg-gradient-to-b from-card/80 to-bg px-5 py-14 sm:px-10 sm:py-20">
+            {/* Backdrop: grid, colour washes and a faint oversized word. */}
+            <div className="bg-grid mask-fade absolute inset-0 -z-10" aria-hidden />
+            <div className="absolute -top-32 left-1/2 -z-10 h-72 w-[48rem] max-w-full -translate-x-1/2 rounded-full bg-[linear-gradient(110deg,rgba(255,153,0,.22),rgba(172,73,252,.18),rgba(34,211,238,.14))] blur-3xl" aria-hidden />
+            <div className="absolute -bottom-24 -left-20 -z-10 h-64 w-64 rounded-full bg-violet-glow/15 blur-3xl" aria-hidden />
+            <div className="absolute -bottom-24 -right-20 -z-10 h-64 w-64 rounded-full bg-cyan-glow/10 blur-3xl" aria-hidden />
+            <p className="pointer-events-none absolute inset-x-0 top-6 -z-10 select-none text-center font-display text-[18vw] font-bold leading-none tracking-tighter text-fg/[0.03] sm:text-[9rem]" aria-hidden>
+              SPEAKERS
+            </p>
+
+            <Reveal className="mx-auto mb-12 max-w-2xl text-center">
+              <p className="label-mono inline-flex items-center gap-2 rounded-full border border-brand/30 bg-brand/10 px-3 py-1.5 !text-accent">
+                <Mic2 className="h-3.5 w-3.5" aria-hidden /> Speakers · {event.title}
+              </p>
+              <h2 className="mt-5 text-4xl font-semibold sm:text-5xl">
+                Who you&rsquo;ll <span className="text-gradient">hear from</span>
+              </h2>
+              <p className="mt-4 text-muted">Builders from the industry sharing what they work on. Tap a card to read their bio.</p>
+              <div className="mx-auto mt-6 flex items-center justify-center gap-2" aria-hidden>
+                <span className="h-px w-12 bg-gradient-to-r from-transparent to-brand" />
+                <span className="h-1.5 w-1.5 rotate-45 bg-brand" />
+                <span className="h-px w-12 bg-gradient-to-l from-transparent to-violet-glow" />
+              </div>
+            </Reveal>
+            <SpeakersGrid speakers={speakers} timezone={event.timezone} agendaHref="#agenda" />
+          </div>
         </Section>
       )}
 
