@@ -24,7 +24,14 @@ const RETRY_MS = 2500;
 /** People waiting at the venue who can be let into a free seat (see ADMITTABLE in lib/services/registrations). */
 const ADMITTABLE = new Set(["WAITLISTED", "OFFERED", "EXPIRED", "NO_SHOW"]);
 
-export function CheckInConsole({ eventId, freeSeats }: { eventId: string; freeSeats: number }) {
+/** Where the console sends scans and searches, and where to sign in again: Admin → Check-in or the door page (/checkin). */
+const ENDPOINTS = {
+  admin: { checkIn: "/api/admin/checkin", search: "/api/admin/checkin/search", signIn: "/admin/login" },
+  door: { checkIn: "/api/checkin", search: "/api/checkin/search", signIn: "/checkin/login" },
+} as const;
+
+export function CheckInConsole({ eventId, freeSeats, mode = "admin" }: { eventId: string; freeSeats: number; mode?: keyof typeof ENDPOINTS }) {
+  const endpoints = ENDPOINTS[mode];
   const router = useRouter();
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -49,7 +56,7 @@ export function CheckInConsole({ eventId, freeSeats }: { eventId: string; freeSe
         let res: Response;
         let body: { ok?: boolean; error?: string; code?: string } & Record<string, unknown>;
         try {
-          res = await fetch("/api/admin/checkin", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ eventId, ...payload }) });
+          res = await fetch(endpoints.checkIn, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ eventId, ...payload }) });
           body = await res.json();
         } catch {
           setResult({ ok: false, problem: true, reason: "No connection to the server, so this ticket was not checked. Check the internet and scan again." });
@@ -61,7 +68,7 @@ export function CheckInConsole({ eventId, freeSeats }: { eventId: string; freeSe
         } else if (res.status === 400) {
           setResult({ ok: false, reason: "This QR code is not an event ticket." });
         } else if (res.status === 401 || res.status === 403) {
-          setResult({ ok: false, problem: true, signIn: true, reason: "Your admin login has expired, so this ticket was not checked. Sign in again, then scan it again." });
+          setResult({ ok: false, problem: true, signIn: true, reason: "Your login has expired, so this ticket was not checked. Sign in again, then scan it again." });
           return "failed";
         } else {
           setResult({ ok: false, problem: true, reason: `${body.error ?? "The server could not check this ticket."} Scan it again in a moment.` });
@@ -75,7 +82,7 @@ export function CheckInConsole({ eventId, freeSeats }: { eventId: string; freeSe
         setBusy(false);
       }
     },
-    [eventId, router],
+    [eventId, router, endpoints.checkIn],
   );
 
   const stop = useCallback(() => {
@@ -145,11 +152,11 @@ export function CheckInConsole({ eventId, freeSeats }: { eventId: string; freeSe
   useEffect(() => {
     if (q.trim().length < 2) return setHits([]);
     const id = setTimeout(async () => {
-      const res = await fetch(`/api/admin/checkin/search?event=${eventId}&q=${encodeURIComponent(q)}`);
+      const res = await fetch(`${endpoints.search}?event=${encodeURIComponent(eventId)}&q=${encodeURIComponent(q)}`);
       if (res.ok) setHits((await res.json()).results);
     }, 250);
     return () => clearTimeout(id);
-  }, [q, eventId, result]);
+  }, [q, eventId, result, endpoints.search]);
 
   return (
     <div className="grid gap-6 lg:grid-cols-2">
@@ -187,7 +194,7 @@ export function CheckInConsole({ eventId, freeSeats }: { eventId: string; freeSe
               <p className="mt-1 text-sm">This is not a problem with the attendee&apos;s ticket.</p>
               <div className="mt-4 flex flex-wrap gap-3">
                 {result.signIn && (
-                  <Link href="/admin/login" target="_blank" className="rounded-full bg-black px-4 py-2 text-sm font-semibold text-white">Sign in again (new tab)</Link>
+                  <Link href={endpoints.signIn} target="_blank" className="rounded-full bg-black px-4 py-2 text-sm font-semibold text-white">Sign in again (new tab)</Link>
                 )}
                 <button type="button" onClick={() => setResult(null)} className="rounded-full border border-black/40 px-4 py-2 text-sm font-semibold">Clear</button>
               </div>

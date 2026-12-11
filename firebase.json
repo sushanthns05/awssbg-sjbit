@@ -111,6 +111,16 @@
         "source": "/admin/:path*",
         "destination": "https://awssbg-sjbit.onrender.com/admin/:path*",
         "type": 302
+      },
+      {
+        "source": "/checkin",
+        "destination": "https://awssbg-sjbit.onrender.com/checkin",
+        "type": 302
+      },
+      {
+        "source": "/checkin/:path*",
+        "destination": "https://awssbg-sjbit.onrender.com/checkin/:path*",
+        "type": 302
       }
     ]
   }

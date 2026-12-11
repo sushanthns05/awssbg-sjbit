@@ -4,7 +4,7 @@ import { listAllForEvent } from "@/lib/repo/registrations";
 import { seatsLeft } from "@/lib/domain/event";
 import { AdminHeader } from "@/components/admin/ui";
 import { EventPicker } from "@/components/admin/event-picker";
-import { CheckInConsole } from "./console";
+import { CheckInConsole } from "@/components/checkin/check-in-console";
 
 export default async function CheckInPage({ searchParams }: { searchParams: Promise<{ event?: string }> }) {
   await requireAdminPage("VOLUNTEER");

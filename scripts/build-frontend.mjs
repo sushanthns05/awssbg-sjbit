@@ -23,7 +23,7 @@ const OUT = path.join(ROOT, "firebase-public");
 // Server-only parts that must not be in the static build.
 const EXCLUDE = new Set([
   "node_modules", ".next", ".git", ".frontend-build", ".firebase", "firebase-public", "out", "tests", "coverage", "Pictures",
-  "app/admin", "app/api", "middleware.ts", "components/admin",
+  "app/admin", "app/checkin", "app/api", "middleware.ts", "components/admin", "components/checkin",
 ].map((p) => path.normalize(p)));
 const isExcluded = (rel) => {
   if (!rel) return false;

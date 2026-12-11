@@ -38,6 +38,7 @@ import * as events from "@/lib/repo/events";
 import { audit } from "@/lib/repo/audit";
 import { requestSitePublish } from "@/lib/publish";
 import { store } from "@/lib/data";
+import { disableCheckinLogin, setCheckinLogin, signOutCheckinDevices } from "@/lib/checkin-auth";
 import { countRegistrations } from "@/lib/repo/registrations";
 
 export type ActionResult<T = undefined> = { ok: true; message?: string; data?: T } | { ok: false; error: string };
@@ -397,6 +398,29 @@ export async function saveAdminUserAction(fd: FormData) {
     await store().upsertAdmin({ email: d.email, name: d.name, passwordHash });
     await audit(admin.email, "admin.upsert", "AdminUser", d.email);
   }, "Account saved");
+}
+
+/** Door check-in login (Admin → Settings): one shared login ID and password that only opens /checkin. */
+export async function setCheckinLoginAction(fd: FormData) {
+  return run(async () => {
+    const admin = await requireAdmin("SUPERADMIN");
+    if (str(fd, "password") !== str(fd, "confirm")) throw new AppError("VALIDATION", "The two passwords don't match.");
+    await setCheckinLogin({ username: str(fd, "username"), password: str(fd, "password") }, admin.email);
+  }, "Door check-in login saved. Devices signed in with the old one are signed out.");
+}
+
+export async function signOutCheckinDevicesAction() {
+  return run(async () => {
+    const admin = await requireAdmin("SUPERADMIN");
+    await signOutCheckinDevices(admin.email);
+  }, "All door check-in devices are signed out");
+}
+
+export async function disableCheckinLoginAction() {
+  return run(async () => {
+    const admin = await requireAdmin("SUPERADMIN");
+    await disableCheckinLogin(admin.email);
+  }, "Door check-in login turned off");
 }
 
 export async function setAdminActiveAction(email: string, active: boolean) {

@@ -141,6 +141,10 @@ Answers to extra questions are stored on each submission with the question's wor
 
 To correct what someone submitted, open **Edit details** on the applicant page or under a volunteer. Status, seat, ticket and the SJBIT/other-college category don't change; a new email or USN is checked against the one-per-event rule, and the audit log records which fields changed (not the values).
 
+### Door check-in (separate login)
+
+The people scanning tickets at the entrance use **`https://awssbg-sjbit.web.app/checkin`** (it forwards to the Render backend, like `/admin`) with one shared login ID and password, not an admin account. A superadmin sets it in **Admin → Settings → Door check-in login** (only a bcrypt hash is stored, in the site setting `checkin.login`). That login opens only the scanner: scan a QR ticket, search by name or code (results show name, code, college and status, no contact details) and check in or admit into a free seat. It can't open `/admin` or any admin API. Check-ins are recorded as `<login ID> (door check-in)`. Sessions last 16 hours; **Sign out all door devices** or changing the password ends them at once, and **Turn off door login** disables the page.
+
 ### Scheduled jobs
 
 `GET /api/cron` with `Authorization: Bearer $CRON_SECRET` sends reminders, releases expired approvals and runs the waitlist job. [`.github/workflows/cron.yml`](.github/workflows/cron.yml) calls it hourly. Superadmins can also run it from the dashboard (*Maintenance*).

@@ -4,5 +4,5 @@ import { siteUrl } from "@/lib/utils";
 export const dynamic = "force-static";
 
 export default function robots(): MetadataRoute.Robots {
-  return { rules: [{ userAgent: "*", allow: "/", disallow: ["/admin", "/api", "/events/*/status"] }], sitemap: siteUrl("/sitemap.xml") };
+  return { rules: [{ userAgent: "*", allow: "/", disallow: ["/admin", "/checkin", "/api", "/events/*/status"] }], sitemap: siteUrl("/sitemap.xml") };
 }
